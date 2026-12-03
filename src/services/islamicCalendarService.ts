@@ -294,13 +294,40 @@ export function detectIslamicOccasion(
     }
   }
 
-  // 2. Check Ramadan Daily Routine (Days 1 to 30)
+  // 2. Check Ramadan Routine (Days 1 to 30): only landmarks, odd nights (21/23/25/29), & Fridays are special
   if (hijri.monthIndex === 9) {
+    const isLastTenOddNight = [21, 23, 25, 29].includes(hijri.day);
+    if (isLastTenOddNight) {
+      return {
+        isSpecial: true,
+        name: `লাইলাতুল কদর অনুসন্ধানের বিজোড় রাত (${toBengaliNumber(hijri.day)}তম রমজান)`,
+        category: 'special_night',
+        suggestedTheme: 'golden',
+        suggestedRatio: '1080x1920',
+        recommendedPostTime: 'মাগরিবের পর (সন্ধ্যা ৬:৩০ - রাত ৯:০০)',
+        guideline: `রমজানের শেষ দশকের ${toBengaliNumber(hijri.day)}তম বিজোড় রাতে ইবাদত, তাওবা ও কদরের দোয়া সমৃদ্ধ পোস্টার।`,
+        preferredTopic: 'শবে কদর ও শেষ দশকের দোয়া',
+      };
+    }
+
+    if (dayOfWeek === 5) {
+      return {
+        isSpecial: true,
+        name: `পবিত্র জুমাবার (রমজান · ${toBengaliNumber(hijri.day)}তম রোজা)`,
+        category: 'jummah',
+        suggestedTheme: 'emerald',
+        suggestedRatio: '1080x1080',
+        recommendedPostTime: 'বৃহস্পতিবার রাত ৮:০০ টা অথবা শুক্রবার সকাল ৮:৩০',
+        guideline: 'পবিত্র রমজানের জুমাবারে সূরা আল-কাহাফ, দরূদ পাঠ ও জুমার ফজিলত।',
+        preferredTopic: 'জুমার দিনের ফজিলত ও দরূদ',
+      };
+    }
+
     return {
-      isSpecial: true,
+      isSpecial: false,
       name: `মাহে রমজান - ${toBengaliNumber(hijri.day)}তম রোজা`,
       category: 'ramadan',
-      suggestedTheme: dayOfWeek === 5 ? 'emerald' : 'golden',
+      suggestedTheme: 'golden',
       suggestedRatio: '1080x1350',
       recommendedPostTime: 'সেহরির পূর্বে (ভোর ৩:৩০ - ৪:১৫) বা ইফতারের আগে (বিকেল ৫:১৫)',
       guideline: `রমজানের ${toBengaliNumber(hijri.day)}তম রোজার রহমত, বরকত ও দোয়া সমৃদ্ধ কার্ড।`,

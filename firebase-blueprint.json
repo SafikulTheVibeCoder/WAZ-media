@@ -103,7 +103,7 @@
     },
     "PaymentUpgradeRequest": {
       "title": "PaymentUpgradeRequest",
-      "description": "User bKash payment upgrade request submitted for 1-month Pro or Enterprise activation",
+      "description": "User bKash payment upgrade request submitted for monthly (199/499 BDT) or yearly (1990 BDT) Pro/Enterprise activation",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },

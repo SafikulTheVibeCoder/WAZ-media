@@ -2,7 +2,7 @@
  * Bangladesh Mobile Number & bKash Transaction Validation Utilities
  */
 
-export const INITIAL_BKASH_NUMBER = '0131198501';
+export const INITIAL_BKASH_NUMBER = '';
 
 /**
  * Normalize a Bangladesh mobile number by stripping whitespace/dashes

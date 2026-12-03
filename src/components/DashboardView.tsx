@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Header } from './Header';
 import { EmptyState } from './ui/EmptyState';
-import { INITIAL_QUOTES, THEME_PRESETS } from '../data/quotes';
+import { INITIAL_QUOTES, THEME_PRESETS, TOTAL_VERIFIED_QUOTES } from '../data/quotes';
 import { QuoteItem } from '../types';
 import { toBengaliNumber } from '../utils/bengaliUtils';
 import { generateLocalFacebookPost } from '../utils/seoUtils';
@@ -122,12 +122,12 @@ export const DashboardView: React.FC = () => {
     },
     {
       label: 'মোট বাণী ও ক্যাপশন',
-      value: toBengaliNumber(stats.caps + INITIAL_QUOTES.length),
+      value: toBengaliNumber(TOTAL_VERIFIED_QUOTES),
       icon: Layers,
     },
     {
       label: 'যাচাইকৃত রেফারেন্স',
-      value: toBengaliNumber(INITIAL_QUOTES.length),
+      value: toBengaliNumber(TOTAL_VERIFIED_QUOTES),
       icon: BookmarkCheck,
     },
   ];
@@ -168,7 +168,7 @@ export const DashboardView: React.FC = () => {
                 <div className="text-2xl sm:text-3xl font-bold text-[#f5f3ee] tabular-nums leading-none">
                   {item.value}
                 </div>
-                <div className="text-xs text-[#807a72] mt-1.5 truncate">{item.label}</div>
+                <div className="text-xs text-[#807a72] mt-1.5 leading-snug">{item.label}</div>
               </div>
             </div>
           );
@@ -395,7 +395,7 @@ export const DashboardView: React.FC = () => {
               meta: 'এমারেল্ড রওজা · ১:১ স্কয়ার',
               bn: 'সূর্য উদিত হওয়া দিনগুলোর মধ্যে সর্বোত্তম দিন হলো জুমার দিন।',
               ar: 'خَيْرُ يَوْمٍ طَلَعَتْ عَلَيْهِ الشَّمْسُ يَوْمُ الْجُمُعَةِ',
-              ref: 'সহিহ মুসলিম, হাদিস: ৮৫৪',
+              ref: 'সহীহ মুসলিম, হাদিস: ৮৫৪',
               theme: 'emerald',
               size: '1080x1080',
             },
@@ -438,7 +438,7 @@ export const DashboardView: React.FC = () => {
             >
               <div>
                 <div className="text-[11px] font-bold text-[#d4af37] mb-1">{tpl.tag}</div>
-                <div className="text-sm font-semibold text-[#f5f3ee] line-clamp-2">
+                <div className="text-sm font-semibold text-[#f5f3ee] leading-snug">
                   {tpl.title}
                 </div>
               </div>
@@ -487,7 +487,7 @@ export const DashboardView: React.FC = () => {
                 <h3 className="text-sm font-semibold text-[#f5f3ee] group-hover:text-[#f2d77d] transition">
                   {preset.name}
                 </h3>
-                <p className="text-xs text-[#807a72] line-clamp-2 mt-1">
+                <p className="text-xs text-[#807a72] mt-1 leading-relaxed">
                   {preset.description || `${preset.config.font} · ${preset.config.theme}`}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { PRICING_PLANS, BKASH_CONFIG } from '../data/pricingPlans';
+import { PRICING_PLANS, BKASH_CONFIG, PRO_YEARLY_PRICE } from '../data/pricingPlans';
 import {
   submitPaymentUpgradeRequest,
   fetchUserUpgradeRequests,
@@ -46,6 +46,8 @@ export const PricingUpgradeModal: React.FC = () => {
     setIsAuthModalOpen,
     paymentSettings,
     brand,
+    billingCycle,
+    setBillingCycle,
   } = useApp();
 
   const [step, setStep] = useState<'plans' | 'payment'>('plans');
@@ -62,6 +64,7 @@ export const PricingUpgradeModal: React.FC = () => {
     receiver: string;
     amount: number;
     planName: string;
+    durationLabel: string;
   } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ sender?: string; trxId?: string }>({});
@@ -70,12 +73,20 @@ export const PricingUpgradeModal: React.FC = () => {
 
   const currentPlanConfig =
     PRICING_PLANS.find((p) => p.id === selectedUpgradePlan) || PRICING_PLANS[1];
+  const isYearlyPro = currentPlanConfig.id === 'pro' && billingCycle === 'yearly';
+  const activePlanPrice = isYearlyPro ? PRO_YEARLY_PRICE : currentPlanConfig.price;
+  const activePlanPeriodLabel = isYearlyPro ? '১ বছর' : '১ মাস';
+  const activePlanDisplayName =
+    currentPlanConfig.id === 'pro'
+      ? `${currentPlanConfig.name} (${isYearlyPro ? 'বার্ষিক' : 'মাসিক'})`
+      : currentPlanConfig.name;
 
-  const activeBkashNumber = paymentSettings?.bkashNumber || BKASH_CONFIG.defaultNumber;
-  const isPaymentEnabled = paymentSettings?.paymentEnabled !== false;
+  const activeBkashNumber = (paymentSettings?.bkashNumber || '').trim();
+  const hasActiveBkashNumber = Boolean(activeBkashNumber && isValidBdMobileNumber(activeBkashNumber));
+  const isPaymentEnabled = paymentSettings?.paymentEnabled !== false && hasActiveBkashNumber;
   const checkoutSteps = BKASH_CONFIG.getInstructions(
     activeBkashNumber,
-    currentPlanConfig.price
+    activePlanPrice
   );
 
   // Load current user's payment request history when modal opens
@@ -99,6 +110,7 @@ export const PricingUpgradeModal: React.FC = () => {
   }, [isPricingModalOpen, currentUser?.uid, submissionSuccess]);
 
   const handleCopyNumber = () => {
+    if (!hasActiveBkashNumber) return;
     navigator.clipboard.writeText(activeBkashNumber);
     setCopiedNumber(true);
     setTimeout(() => setCopiedNumber(false), 2500);
@@ -189,7 +201,12 @@ export const PricingUpgradeModal: React.FC = () => {
       return;
     }
 
-    if (!isPaymentEnabled) {
+    if (!hasActiveBkashNumber) {
+      setFormError('পেমেন্ট নম্বর এখনো কনফিগার করা হয়নি। অনুগ্রহ করে পরে চেষ্টা করুন।');
+      return;
+    }
+
+    if (paymentSettings?.paymentEnabled === false) {
       setFormError('বিকাশ পেমেন্ট বর্তমানে সাময়িকভাবে বন্ধ আছে।');
       return;
     }
@@ -213,9 +230,9 @@ export const PricingUpgradeModal: React.FC = () => {
         userEmail: currentUser.email || 'user@example.com',
         userName: currentUser.displayName || userProfile?.displayName || 'ব্যবহারকারী',
         planId: selectedUpgradePlan,
-        planName: currentPlanConfig.name,
+        planName: activePlanDisplayName,
         targetPlan: selectedUpgradePlan,
-        amount: currentPlanConfig.price,
+        amount: activePlanPrice,
         currency: 'BDT',
         paymentMethod: 'bkash',
         receiverNumberAtSubmission: activeBkashNumber,
@@ -230,8 +247,9 @@ export const PricingUpgradeModal: React.FC = () => {
         trxId: normalizedTrx,
         sender: normalizedPhone,
         receiver: activeBkashNumber,
-        amount: currentPlanConfig.price,
-        planName: currentPlanConfig.name,
+        amount: activePlanPrice,
+        planName: activePlanDisplayName,
+        durationLabel: activePlanPeriodLabel,
       });
       showToast('পেমেন্ট রিকোয়েস্ট সফলভাবে জমা হয়েছে! সুপার এডমিন যাচাই করে অ্যাক্টিভেট করবেন।');
     } catch (err: any) {
@@ -253,6 +271,8 @@ export const PricingUpgradeModal: React.FC = () => {
           ...prev,
           trxId: 'সঠিক ট্রানজেকশন আইডি (Trx ID) লিখুন',
         }));
+      } else if (code === 'PAYMENT_NOT_CONFIGURED') {
+        setFormError('পেমেন্ট নম্বর এখনো কনফিগার করা হয়নি।');
       } else if (code === 'PAYMENT_DISABLED') {
         setFormError('বিকাশ পেমেন্ট বর্তমানে সাময়িকভাবে বন্ধ রয়েছে।');
       } else {
@@ -334,7 +354,7 @@ export const PricingUpgradeModal: React.FC = () => {
               <div className="min-w-0">
                 <span className="text-[11px] text-pink-100 block">প্যাকেজ ও অ্যাকাউন্ট</span>
                 <div className="text-sm sm:text-base font-bold text-white truncate">
-                  {currentPlanConfig.name} · ১ মাস
+                  {activePlanDisplayName} · {activePlanPeriodLabel}
                 </div>
                 <div className="text-[11px] text-pink-100 font-mono truncate mt-0.5">
                   {currentUser?.email || ''}
@@ -344,7 +364,7 @@ export const PricingUpgradeModal: React.FC = () => {
               <div className="text-right shrink-0">
                 <span className="text-[11px] text-pink-100 block">মোট পরিমাণ</span>
                 <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
-                  ৳{toBengaliNumber(currentPlanConfig.price)}{' '}
+                  ৳{toBengaliNumber(activePlanPrice)}{' '}
                   <span className="text-xs font-semibold">BDT</span>
                 </div>
               </div>
@@ -364,8 +384,8 @@ export const PricingUpgradeModal: React.FC = () => {
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto mt-1.5">
                     সুপার এডমিন যাচাই করে আপনার{' '}
-                    <strong className="text-[#E2136E]">{submissionSuccess.planName}</strong> প্যাকেজ
-                    ১ মাসের জন্য সক্রিয় করে দেবেন।
+                    <strong className="text-[#E2136E]">{submissionSuccess.planName}</strong> প্যাকেজ{' '}
+                    {submissionSuccess.durationLabel}ের জন্য সক্রিয় করে দেবেন।
                   </p>
                 </div>
 
@@ -410,7 +430,9 @@ export const PricingUpgradeModal: React.FC = () => {
                   <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-700">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      বিকাশ ম্যানুয়াল পেমেন্ট বর্তমানে সাময়িকভাবে বন্ধ রাখা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।
+                      {!hasActiveBkashNumber
+                        ? 'পেমেন্ট নম্বর এখনো কনফিগার করা হয়নি। সুপার এডমিন বিকাশ নম্বর সেট করার পর পেমেন্ট চালু হবে।'
+                        : 'বিকাশ ম্যানুয়াল পেমেন্ট বর্তমানে সাময়িকভাবে বন্ধ রাখা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'}
                     </span>
                   </div>
                 )}
@@ -425,14 +447,15 @@ export const PricingUpgradeModal: React.FC = () => {
                       data-testid="checkout-receiver-number"
                       className="text-xl sm:text-2xl font-extrabold font-mono tracking-wider text-slate-900 tabular-nums mt-0.5"
                     >
-                      {activeBkashNumber}
+                      {hasActiveBkashNumber ? activeBkashNumber : 'নম্বর নির্ধারিত নেই'}
                     </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleCopyNumber}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E2136E] hover:bg-[#C20E5E] text-white text-xs font-bold transition shadow-sm shrink-0 min-h-[42px]"
+                    disabled={!hasActiveBkashNumber}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E2136E] hover:bg-[#C20E5E] disabled:opacity-50 text-white text-xs font-bold transition shadow-sm shrink-0 min-h-[42px]"
                   >
                     {copiedNumber ? (
                       <>
@@ -628,14 +651,53 @@ export const PricingUpgradeModal: React.FC = () => {
       isOpen={isPricingModalOpen}
       onClose={handleClose}
       title="প্রাইসিং ও মেম্বারশিপ প্যাকেজ"
-      subtitle="বিকাশ সেন্ড মানি পেমেন্ট · ১ মাসের পূর্ণ অ্যাক্সেস"
+      subtitle="বিকাশ সেন্ড মানি পেমেন্ট · মাসিক ও বার্ষিক প্ল্যান"
       icon={<Crown className="w-5 h-5" />}
       maxWidthClass="max-w-4xl"
     >
       <div className="p-5 sm:p-6 space-y-6">
+        {/* Monthly / Yearly Billing Cycle Toggle */}
+        <div className="flex items-center justify-center">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0e0e12] border border-white/10">
+            <button
+              type="button"
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
+                billingCycle === 'monthly'
+                  ? 'bg-[#d4af37] text-[#0b0b0e]'
+                  : 'text-[#b6b0a6] hover:text-white'
+              }`}
+            >
+              মাসিক বিলিং
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('yearly')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                billingCycle === 'yearly'
+                  ? 'bg-[#d4af37] text-[#0b0b0e]'
+                  : 'text-[#b6b0a6] hover:text-white'
+              }`}
+            >
+              <span>বার্ষিক (প্রো ১,৯৯০৳)</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
+                সাশ্রয় ১৭%
+              </span>
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {PRICING_PLANS.map((plan) => {
             const isCurrent = currentPlan === plan.id;
+            const displayPrice =
+              plan.id === 'pro' && billingCycle === 'yearly' ? PRO_YEARLY_PRICE : plan.price;
+            const displayPeriod =
+              plan.price === 0
+                ? '/ আজীবন'
+                : plan.id === 'pro' && billingCycle === 'yearly'
+                ? '/ ১ বছর'
+                : '/ ১ মাস';
 
             return (
               <div
@@ -663,11 +725,9 @@ export const PricingUpgradeModal: React.FC = () => {
                   <div className="mt-4 pb-4 border-b border-white/[0.08]">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-3xl font-extrabold text-[#f2d77d] tabular-nums">
-                        ৳{toBengaliNumber(plan.price)}
+                        ৳{toBengaliNumber(displayPrice)}
                       </span>
-                      <span className="text-xs text-[#807a72]">
-                        {plan.price === 0 ? '/ আজীবন' : '/ ১ মাস'}
-                      </span>
+                      <span className="text-xs text-[#807a72]">{displayPeriod}</span>
                     </div>
                     <p className="text-xs font-medium text-emerald-400 mt-1.5 tabular-nums">
                       {plan.dailyPosterLimit === -1
@@ -703,7 +763,7 @@ export const PricingUpgradeModal: React.FC = () => {
                     >
                       <span>
                         {plan.id === 'pro'
-                          ? '১৯৯ টাকায় আপগ্রেড'
+                          ? `${toBengaliNumber(displayPrice)} টাকায় আপগ্রেড`
                           : '৪৯৯ টাকায় আনলিমিটেড'}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -724,11 +784,15 @@ export const PricingUpgradeModal: React.FC = () => {
             <div>
               <h4 className="text-sm font-bold text-[#f5f3ee]">
                 পার্সোনাল সেন্ড মানি:{' '}
-                <span className="font-mono text-[#ff66a6] tabular-nums">{activeBkashNumber}</span>
+                <span className="font-mono text-[#ff66a6] tabular-nums">
+                  {hasActiveBkashNumber ? activeBkashNumber : 'চেকআউট কনফিগারেশন অপেক্ষমাণ'}
+                </span>
               </h4>
               <p className="text-xs text-[#807a72] mt-0.5">
                 {isPaymentEnabled
                   ? 'উপরের প্যাকেজ নির্বাচন করে বিকাশ চেকআউটে Trx ID জমা দিলে সুপার এডমিন প্যাকেজ চালু করবেন।'
+                  : !hasActiveBkashNumber
+                  ? 'সুপার এডমিন পেমেন্ট নম্বর সেট করলে বিকাশ পেমেন্ট চালু হবে।'
                   : 'বিকাশ পেমেন্ট বর্তমানে সাময়িকভাবে বন্ধ আছে।'}
               </p>
             </div>
@@ -736,7 +800,8 @@ export const PricingUpgradeModal: React.FC = () => {
           <button
             type="button"
             onClick={handleCopyNumber}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1b1b22] hover:bg-[#24242d] text-[#f2d77d] border border-white/10 text-xs font-semibold transition shrink-0 min-h-[40px]"
+            disabled={!hasActiveBkashNumber}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1b1b22] hover:bg-[#24242d] disabled:opacity-45 text-[#f2d77d] border border-white/10 text-xs font-semibold transition shrink-0 min-h-[40px]"
           >
             {copiedNumber ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -778,7 +843,7 @@ export const PricingUpgradeModal: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-[11px] text-[#807a72] font-mono">
-                        প্রাপক: {req.receiverNumberAtSubmission || BKASH_CONFIG.defaultNumber} · প্রেরক:{' '}
+                        প্রাপক: {req.receiverNumberAtSubmission || 'পূর্বের নম্বর'} · প্রেরক:{' '}
                         {req.senderNumber || req.senderPhone}
                       </div>
                       {req.status === 'rejected' && req.rejectionReason && (

@@ -205,7 +205,7 @@ export const SavedDesignsView: React.FC = () => {
 
               <div className="p-4 flex flex-col justify-between flex-1">
                 <div>
-                  <p className="font-bengali text-xs text-[#f5f3ee] line-clamp-2 leading-relaxed mb-1.5">
+                  <p className="font-bengali text-xs text-[#f5f3ee] leading-relaxed mb-1.5">
                     {d.poster.bn}
                   </p>
                   <p className="text-[11px] text-[#807a72] truncate">

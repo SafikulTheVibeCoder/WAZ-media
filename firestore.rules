@@ -89,7 +89,7 @@ service cloud.firestore {
         (!('currency' in data) || data.currency == 'BDT') &&
         (!('paymentMethod' in data) || data.paymentMethod == 'bkash') &&
         data.amount is number &&
-        ((data.targetPlan == 'pro' && data.amount == 199) ||
+        ((data.targetPlan == 'pro' && (data.amount == 199 || data.amount == 1990)) ||
          (data.targetPlan == 'enterprise' && data.amount == 499)) &&
         data.senderPhone is string && data.senderPhone.matches('^01[3-9][0-9]{8}$') &&
         (!('senderNumber' in data) || data.senderNumber == data.senderPhone) &&
@@ -123,7 +123,7 @@ service cloud.firestore {
           'changedByUid', 'changedAt', 'serverChangedAt'
         ]) &&
         data.id == historyId &&
-        isValidBdPhone(data.previousNumber) &&
+        (data.previousNumber == '' || isValidBdPhone(data.previousNumber)) &&
         data.newNumber is string && data.newNumber.matches('^01[3-9][0-9]{8}$') &&
         data.changedBy is string && data.changedBy.size() > 0 && data.changedBy.size() <= 256 &&
         (!('changedByName' in data) || (data.changedByName is string && data.changedByName.size() <= 128)) &&
@@ -339,13 +339,9 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isValidId(requestId) &&
         isValidUpgradeRequest(incoming(), requestId) &&
-        (
-          (!exists(/databases/$(database)/documents/settings/paymentSettings) &&
-           (!('receiverNumberAtSubmission' in incoming()) || incoming().receiverNumberAtSubmission == '0131198501')) ||
-          (exists(/databases/$(database)/documents/settings/paymentSettings) &&
-           get(/databases/$(database)/documents/settings/paymentSettings).data.paymentEnabled == true &&
-           (!('receiverNumberAtSubmission' in incoming()) || incoming().receiverNumberAtSubmission == get(/databases/$(database)/documents/settings/paymentSettings).data.bkashNumber))
-        ) &&
+        exists(/databases/$(database)/documents/settings/paymentSettings) &&
+        get(/databases/$(database)/documents/settings/paymentSettings).data.paymentEnabled == true &&
+        (!('receiverNumberAtSubmission' in incoming()) || incoming().receiverNumberAtSubmission == get(/databases/$(database)/documents/settings/paymentSettings).data.bkashNumber) &&
         existsAfter(/databases/$(database)/documents/usedTransactions/$(incoming().transactionId));
       allow update: if isSuperAdmin() &&
         existing().status == 'pending' &&

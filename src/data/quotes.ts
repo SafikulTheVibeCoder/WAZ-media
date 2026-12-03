@@ -22,6 +22,8 @@ export const INITIAL_QUOTES: QuoteItem[] = VERIFIED_QUOTES.map((q) => ({
   cats: Array.from(new Set(q.cats)),
 }));
 
+export const TOTAL_VERIFIED_QUOTES = INITIAL_QUOTES.length;
+
 export const THEME_PRESETS: ThemeConfig[] = [
   {
     id: 'golden',

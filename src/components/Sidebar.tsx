@@ -85,15 +85,15 @@ export const Sidebar: React.FC = () => {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 bg-[#101014] border-r border-white/[0.08] min-h-screen p-4 sticky top-0 h-screen select-none z-30 shrink-0">
+      <aside className="hidden md:flex flex-col w-64 bg-[#101014] border-r border-white/[0.08] min-h-screen p-3 sticky top-0 h-screen select-none z-30 shrink-0">
         {/* Brand Header */}
         <button
           type="button"
           onClick={() => setCurrentView('landing')}
-          className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#18181f] text-left transition border border-transparent hover:border-white/[0.08]"
+          className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-[#18181f] text-left transition border border-transparent hover:border-white/[0.08]"
           title="হোম ও ল্যান্ডিং পেজে যান"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#18181f] border border-white/10 flex items-center justify-center shrink-0 p-1.5">
+          <div className="w-8 h-8 rounded-xl bg-[#18181f] border border-white/10 flex items-center justify-center shrink-0 p-1">
             <img
               src={brand.logo || '/logo.svg'}
               alt={brand.name}
@@ -111,14 +111,14 @@ export const Sidebar: React.FC = () => {
         </button>
 
         {/* Primary CTA */}
-        <div className="mt-4">
+        <div className="mt-2.5">
           <button
             type="button"
             onClick={() => {
               startNewDesign();
               setCurrentView('poster');
             }}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e] font-bold text-xs shadow-sm transition active:scale-[0.98]"
+            className="w-full flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e] font-bold text-xs shadow-sm transition active:scale-[0.98]"
           >
             <PlusCircle className="w-4 h-4" />
             <span>নতুন পোস্টার বানান</span>
@@ -126,7 +126,7 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Navigation Links */}
-        <nav className="mt-5 flex-1 space-y-1 overflow-y-auto" aria-label="মূল নেভিগেশন">
+        <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto pr-0.5" aria-label="মূল নেভিগেশন">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -135,7 +135,7 @@ export const Sidebar: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setCurrentView(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition relative ${
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[13px] font-medium transition relative ${
                   isActive
                     ? 'bg-[#1b1b22] text-[#f5f3ee] border border-[#d4af37]/30'
                     : 'text-[#b6b0a6] hover:text-[#f5f3ee] hover:bg-[#16161c] border border-transparent'
@@ -158,11 +158,11 @@ export const Sidebar: React.FC = () => {
             );
           })}
 
-          <div className="pt-2 mt-2 border-t border-white/[0.06]">
+          <div className="pt-1.5 mt-1.5 border-t border-white/[0.06]">
             <button
               type="button"
               onClick={() => setCurrentView('landing')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#807a72] hover:text-[#f5f3ee] hover:bg-[#16161c] transition"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#807a72] hover:text-[#f5f3ee] hover:bg-[#16161c] transition"
             >
               <Home className="w-4 h-4 shrink-0" />
               <span>হোম ও ল্যান্ডিং পেজ</span>
@@ -171,7 +171,7 @@ export const Sidebar: React.FC = () => {
         </nav>
 
         {/* Plan Quota Summary */}
-        <div className="my-3 p-3.5 rounded-xl bg-[#141419] border border-white/[0.08] space-y-2.5">
+        <div className="my-2 p-2.5 rounded-xl bg-[#141419] border border-white/[0.08] space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 font-semibold text-[#f5f3ee]">
               <Crown className="w-3.5 h-3.5 text-[#d4af37]" />
@@ -189,7 +189,7 @@ export const Sidebar: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsPricingModalOpen(true)}
-            className="w-full py-2 px-3 rounded-lg bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-[#d4af37]/30 text-xs font-semibold transition"
+            className="w-full py-1.5 px-3 rounded-lg bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-[#d4af37]/30 text-xs font-semibold transition"
           >
             প্রাইসিং ও আপগ্রেড
           </button>
@@ -199,7 +199,7 @@ export const Sidebar: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsAuthModalOpen(true)}
-          className="w-full text-left pt-3 border-t border-white/[0.08] text-xs flex flex-col gap-1 hover:bg-[#16161c] p-2.5 rounded-xl transition"
+          className="w-full text-left pt-2 border-t border-white/[0.08] text-xs flex flex-col gap-0.5 hover:bg-[#16161c] p-2 rounded-xl transition"
           title="ক্লাউড ও একাউন্ট সেটিংস খুলুন"
         >
           <div className="flex items-center justify-between gap-2">

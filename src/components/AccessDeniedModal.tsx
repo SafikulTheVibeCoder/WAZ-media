@@ -1,6 +1,5 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { SUPER_ADMIN_EMAIL } from '../services/firebaseDb';
 import { ModalShell } from './ui/ModalShell';
 import { Clock, Mail, Sparkles } from 'lucide-react';
 
@@ -13,6 +12,7 @@ export const AccessDeniedModal: React.FC = () => {
     userProfile,
     setCurrentView,
     setIsPricingModalOpen,
+    setIsContactModalOpen,
   } = useApp();
 
   return (
@@ -47,8 +47,7 @@ export const AccessDeniedModal: React.FC = () => {
         </div>
 
         <p className="text-xs text-[#b6b0a6] leading-relaxed">
-          কনটেন্টের বিশুদ্ধতা বজায় রাখতে নতুন ব্যবহারকারীদের জন্য পূর্ণ পোস্টার এক্সপোর্ট ও সেভিং সুবিধার পূর্বে সুপার এডমিন (
-          <span className="text-[#f2d77d] font-medium">{SUPER_ADMIN_EMAIL}</span>) কর্তৃক অনুমোদন অথবা প্রো/এন্টারপ্রাইজ প্যাকেজ প্রয়োজন।
+          কনটেন্টের বিশুদ্ধতা বজায় রাখতে নতুন ব্যবহারকারীদের জন্য পূর্ণ পোস্টার এক্সপোর্ট ও সেভিং সুবিধার পূর্বে অ্যাডমিন অনুমোদন অথবা প্রো/এন্টারপ্রাইজ প্যাকেজ প্রয়োজন।
         </p>
 
         <div className="space-y-2.5 pt-1">
@@ -61,20 +60,20 @@ export const AccessDeniedModal: React.FC = () => {
             className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e] font-bold text-xs transition min-h-[44px]"
           >
             <Sparkles className="w-4 h-4" />
-            <span>বিকাশ দিয়ে প্যাকেজ আপগ্রেড করুন (১৯৯৳ বা ৪৯৯৳)</span>
+            <span>বিকাশ দিয়ে প্যাকেজ আপগ্রেড করুন (১৯৯৳ / ১,৯৯০৳ বা ৪৯৯৳)</span>
           </button>
 
-          <a
-            href={`mailto:${SUPER_ADMIN_EMAIL}?subject=Waz%20Media%20Account%20Approval%20Request%20(${encodeURIComponent(
-              currentUser?.email || ''
-            )})&body=Hello%20Super%20Admin,%0A%0APlease%20approve%20my%20account%20access%20for%20Waz%20Media%20Studio.%0A%0AEmail:%20${encodeURIComponent(
-              currentUser?.email || ''
-            )}%0AName:%20${encodeURIComponent(currentUser?.displayName || '')}`}
+          <button
+            type="button"
+            onClick={() => {
+              setIsAccessDeniedModalOpen(false);
+              setIsContactModalOpen(true);
+            }}
             className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] border border-white/10 text-xs font-semibold transition min-h-[42px]"
           >
             <Mail className="w-4 h-4 text-[#d4af37]" />
-            <span>সুপার এডমিনকে অনুমোদনের অনুরোধ পাঠান</span>
-          </a>
+            <span>সাপোর্ট টিমকে অনুমোদনের অনুরোধ পাঠান</span>
+          </button>
 
           <button
             type="button"

@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { THEME_PRESETS, DEFAULT_POSTER, DEFAULT_BRAND, DEFAULT_LOGO } from '../data/quotes';
+import {
+  THEME_PRESETS,
+  DEFAULT_POSTER,
+  DEFAULT_BRAND,
+  DEFAULT_LOGO,
+  TOTAL_VERIFIED_QUOTES,
+} from '../data/quotes';
 import { BUILTIN_PRESETS } from '../data/presets';
 import { renderPoster, downloadBlob } from '../utils/canvasRenderer';
 import { ThemeConfig, PosterConfig, BrandConfig, PosterPreset, BorderStyle } from '../types';
 import { toBengaliNumber } from '../utils/bengaliUtils';
-import { PRICING_PLANS, BKASH_CONFIG } from '../data/pricingPlans';
+import { PRICING_PLANS, PRO_YEARLY_PRICE } from '../data/pricingPlans';
+import { PresetBrowserModal } from './PresetBrowserModal';
 import {
   Sparkles,
   Layers,
@@ -58,7 +65,7 @@ const FEATURED_POSTERS_SHOWCASE = [
     title: 'জুমার দিনের মর্যাদা ও বরকত',
     ar: 'خَيْرُ يَوْمٍ طَلَعَتْ عَلَيْهِ الشَّمْسُ يَوْمُ الْجُمُعَةِ',
     bn: 'সূর্য উদিত হওয়া দিনগুলোর মধ্যে সর্বোত্তম দিন হলো জুমার দিন।',
-    ref: 'সহিহ মুসলিম, হাদিস: ৮৫৪',
+    ref: 'সহীহ মুসলিম, হাদিস: ৮৫৪',
     theme: 'emerald' as const,
     size: '1080x1080' as const,
     borderStyle: 'arch' as const,
@@ -144,6 +151,7 @@ const DEMO_QUOTES = [
 
 export const LandingPageView: React.FC = () => {
   const {
+    currentView,
     currentUser,
     isApproved,
     setIsAuthModalOpen,
@@ -155,12 +163,16 @@ export const LandingPageView: React.FC = () => {
     setIsPricingModalOpen,
     setSelectedUpgradePlan,
     paymentSettings,
+    billingCycle,
+    setBillingCycle,
+    setIsContactModalOpen,
   } = useApp();
 
-  const activeBkashNumber = paymentSettings?.bkashNumber || BKASH_CONFIG.defaultNumber;
+  const activeBkashNumber = (paymentSettings?.bkashNumber || '').trim();
   const isPaymentEnabled = paymentSettings?.paymentEnabled !== false;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showPresetBrowser, setShowPresetBrowser] = useState(false);
   const [activeTab, setActiveTab] = useState<'poster' | 'presets' | 'library' | 'rbac'>('poster');
 
   const [demoPoster, setDemoPoster] = useState<PosterConfig>({
@@ -215,6 +227,15 @@ export const LandingPageView: React.FC = () => {
     pos: 'top-center',
     logoSize: 105,
   };
+
+  useEffect(() => {
+    if (currentView === 'pricing') {
+      const timer = setTimeout(() => {
+        document.getElementById('pricing-section')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [currentView]);
 
   useEffect(() => {
     let isSubscribed = true;
@@ -451,7 +472,7 @@ export const LandingPageView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('interactive-demo', 'library')}
+              onClick={() => setCurrentView('captions')}
               className="hover:text-[#f5f3ee] hover:underline underline-offset-4 transition whitespace-nowrap shrink-0"
             >
               লাইব্রেরি
@@ -513,7 +534,10 @@ export const LandingPageView: React.FC = () => {
               },
               {
                 label: 'কুরআন ও হাদিস লাইব্রেরি',
-                action: () => scrollToSection('interactive-demo', 'library'),
+                action: () => {
+                  setMobileMenuOpen(false);
+                  setCurrentView('captions');
+                },
               },
               { label: 'প্রাইসিং ও প্যাকেজ', action: () => scrollToSection('pricing-section') },
             ].map((item) => (
@@ -585,11 +609,11 @@ export const LandingPageView: React.FC = () => {
           </h1>
 
           <p className="text-sm sm:text-base lg:text-lg text-[#b6b0a6] max-w-2xl mx-auto mt-5 leading-relaxed">
-            ১,১৯০+ যাচাইকৃত বাণী, পূর্ণাঙ্গ আল-কুরআন এপিআই ও হিজরি ক্যালেন্ডার সিডিউলসহ ১-ক্লিকে এইচডি ইসলামিক পোস্টার তৈরি এবং সোশ্যাল মিডিয়ায় শেয়ার করুন।
+            {toBengaliNumber(TOTAL_VERIFIED_QUOTES)}+ যাচাইকৃত বাণী, পূর্ণাঙ্গ আল-কুরআন এপিআই ও হিজরি ক্যালেন্ডার সিডিউলসহ ১-ক্লিকে এইচডি ইসলামিক পোস্টার তৈরি এবং সোশ্যাল মিডিয়ায় শেয়ার করুন।
           </p>
 
           {/* Primary & Secondary Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-8">
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
             <button
               type="button"
               onClick={() => {
@@ -700,10 +724,10 @@ export const LandingPageView: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (currentUser) {
+                if (currentUser && isApproved) {
                   setCurrentView('dashboard');
                 } else {
-                  setIsAuthModalOpen(true);
+                  setShowPresetBrowser(true);
                 }
               }}
               className="text-xs sm:text-sm text-[#f2d77d] hover:underline inline-flex items-center gap-1.5 font-semibold shrink-0"
@@ -741,7 +765,7 @@ export const LandingPageView: React.FC = () => {
                       <p dir="rtl" className="font-arabic text-base sm:text-lg leading-relaxed text-[#f2d77d]">
                         {item.ar}
                       </p>
-                      <p className="text-xs sm:text-sm font-semibold text-[#f5f3ee] line-clamp-2">
+                      <p className="text-xs sm:text-sm font-semibold text-[#f5f3ee] leading-relaxed">
                         “{item.bn}”
                       </p>
                     </div>
@@ -754,7 +778,7 @@ export const LandingPageView: React.FC = () => {
                   <h3 className="font-bold text-sm sm:text-base text-[#f5f3ee] group-hover:text-[#f2d77d] transition">
                     {item.title}
                   </h3>
-                  <p className="text-xs text-[#807a72] mt-1 line-clamp-2">{item.bn}</p>
+                  <p className="text-xs text-[#807a72] mt-1 leading-relaxed">{item.bn}</p>
                 </div>
 
                 <button
@@ -1188,7 +1212,7 @@ export const LandingPageView: React.FC = () => {
                           {preset.category || 'প্রিসেট'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#807a72] mt-1 line-clamp-2">
+                      <p className="text-xs text-[#807a72] mt-1 leading-relaxed">
                         {preset.description}
                       </p>
 
@@ -1259,10 +1283,10 @@ export const LandingPageView: React.FC = () => {
                     ref: 'সূরা আশ-শারহ, আয়াত: ৫-৬',
                   },
                   {
-                    source: 'সহিহ মুসলিম · জুমার স্পেশাল',
+                    source: 'সহীহ মুসলিম · জুমার স্পেশাল',
                     ar: 'خَيْرُ يَوْمٍ طَلَعَتْ عَلَيْهِ الشَّمْسُ يَوْمُ الْجُمُعَةِ',
                     bn: 'সূর্য উদিত হওয়া দিনগুলোর মধ্যে সর্বোত্তম দিন হলো জুমার দিন।',
-                    ref: 'সহিহ মুসলিম, হাদিস: ৮৫৪',
+                    ref: 'সহীহ মুসলিম, হাদিস: ৮৫৪',
                   },
                 ].map((item) => (
                   <div
@@ -1343,7 +1367,7 @@ export const LandingPageView: React.FC = () => {
                       }`}
                     >
                       {simulatedRole === 'super_admin'
-                        ? 'Super Admin (realsafikul@gmail.com)'
+                        ? 'Super Admin (প্ল্যাটফর্ম মালিক)'
                         : simulatedRole === 'approved_user'
                         ? 'Approved Creator'
                         : 'Basic User (Pending Approval)'}
@@ -1392,7 +1416,7 @@ export const LandingPageView: React.FC = () => {
                       <Crown className="w-5 h-5 text-[#d4af37] shrink-0 mt-0.5" />
                       <div className="text-xs text-[#f2d77d] space-y-1">
                         <p className="font-semibold">
-                          সুপার এডমিন কন্ট্রোল (realsafikul@gmail.com):
+                          সুপার এডমিন কন্ট্রোল প্যানেল:
                         </p>
                         <p className="text-[#b6b0a6]">
                           নতুন আবেদনকারীদের তালিকা এবং বিকাশ পেমেন্ট স্ক্রিনশট দেখে ১-ক্লিকে অনুমোদন বা প্যাকেজ আপগ্রেড দিন।
@@ -1463,97 +1487,134 @@ export const LandingPageView: React.FC = () => {
               প্রাইসিং ও মেম্বারশিপ প্ল্যান
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#f5f3ee] mt-1">
-              বিকাশ পেমেন্টে ১ মাসের পূর্ণ এক্সেস
+              বিকাশ পেমেন্টে মাসিক ও বাৎসরিক এক্সেস
             </h2>
             <p className="text-xs sm:text-sm text-[#807a72] mt-2 leading-relaxed">
               দৈনিক পোস্টার লিমিট, ফুল এইচডি এক্সপোর্ট এবং কাস্টম স্টাইল প্রিসেট আনলক করতে পছন্দের প্যাকেজ বেছে নিন
             </p>
+
+            {/* Monthly / Yearly Toggle */}
+            <div className="mt-5 inline-flex items-center p-1 bg-[#141419] border border-white/[0.08] rounded-xl gap-1">
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold transition min-h-[38px] ${
+                  billingCycle === 'monthly'
+                    ? 'bg-[#d4af37] text-[#0b0b0e] font-bold'
+                    : 'text-[#b6b0a6] hover:text-[#f5f3ee]'
+                }`}
+              >
+                মাসিক বিলিং
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold transition min-h-[38px] inline-flex items-center gap-1.5 ${
+                  billingCycle === 'yearly'
+                    ? 'bg-[#d4af37] text-[#0b0b0e] font-bold'
+                    : 'text-[#b6b0a6] hover:text-[#f5f3ee]'
+                }`}
+              >
+                <span>বাৎসরিক (২ মাস ফ্রি)</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {PRICING_PLANS.map((plan) => (
-              <div
-                key={plan.id}
-                className={`p-6 rounded-2xl flex flex-col justify-between space-y-6 transition ${
-                  plan.recommended
-                    ? 'bg-[#1b1b22] border-2 border-[#d4af37]'
-                    : 'bg-[#141419] border border-white/[0.08] hover:border-white/20'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#807a72]">{plan.nameEn}</span>
-                    {plan.recommended && (
-                      <span className="font-bold text-[#d4af37]">সবচেয়ে জনপ্রিয়</span>
+            {PRICING_PLANS.map((plan) => {
+              const isYearlyPro = plan.id === 'pro' && billingCycle === 'yearly';
+              const displayPrice = isYearlyPro ? PRO_YEARLY_PRICE : plan.price;
+
+              return (
+                <div
+                  key={plan.id}
+                  className={`p-6 rounded-2xl flex flex-col justify-between space-y-6 transition ${
+                    plan.recommended
+                      ? 'bg-[#1b1b22] border-2 border-[#d4af37]'
+                      : 'bg-[#141419] border border-white/[0.08] hover:border-white/20'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#807a72]">{plan.nameEn}</span>
+                      {plan.recommended && (
+                        <span className="font-bold text-[#d4af37]">সবচেয়ে জনপ্রিয়</span>
+                      )}
+                    </div>
+
+                    <h3 className="text-xl font-bold text-[#f5f3ee] mt-1">{plan.name}</h3>
+                    <div className="text-3xl font-bold text-[#f2d77d] mt-4 tabular-nums">
+                      ৳ {toBengaliNumber(displayPrice)}{' '}
+                      <span className="text-xs font-normal text-[#807a72]">
+                        {displayPrice === 0
+                          ? '/ আজীবন ফ্রি'
+                          : isYearlyPro
+                          ? '/ ১ বছর মেয়াদ'
+                          : '/ ১ মাস মেয়াদ'}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-[#0e0e12] border border-white/[0.08] text-xs font-semibold text-emerald-400 flex items-center gap-2 tabular-nums">
+                      <Sparkles className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
+                      <span>
+                        {plan.dailyPosterLimit === -1
+                          ? 'কোনো লিমিট নেই (আনলিমিটেড)'
+                          : `প্রতিদিন ${toBengaliNumber(plan.dailyPosterLimit)} টি পোস্টার`}
+                      </span>
+                    </div>
+
+                    <ul className="space-y-2.5 mt-5 text-xs text-[#b6b0a6]">
+                      {plan.features.map((feat, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div>
+                    {plan.id === 'free' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (currentUser) {
+                            setCurrentView('dashboard');
+                          } else {
+                            setIsAuthModalOpen(true);
+                          }
+                        }}
+                        className="w-full py-3 px-4 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] border border-white/[0.08] text-xs font-semibold transition min-h-[44px]"
+                      >
+                        {currentUser ? 'ড্যাশবোর্ডে প্রবেশ করুন' : 'সাইন-আপ করে শুরু করুন'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedUpgradePlan(plan.id as 'pro' | 'enterprise');
+                          setIsPricingModalOpen(true);
+                        }}
+                        className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition min-h-[44px] ${
+                          plan.recommended
+                            ? 'bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e]'
+                            : 'bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-[#d4af37]/30'
+                        }`}
+                      >
+                        <Crown className="w-4 h-4" />
+                        <span>
+                          {plan.id === 'pro'
+                            ? isYearlyPro
+                              ? '১,৯৯০ টাকায় বার্ষিক প্রো আপগ্রেড'
+                              : '১৯৯ টাকায় বিকাশ পেমেন্ট ও আপগ্রেড'
+                            : '৪৯৯ টাকায় আনলিমিটেড প্যাক নিন'}
+                        </span>
+                      </button>
                     )}
                   </div>
-
-                  <h3 className="text-xl font-bold text-[#f5f3ee] mt-1">{plan.name}</h3>
-                  <div className="text-3xl font-bold text-[#f2d77d] mt-4 tabular-nums">
-                    ৳ {toBengaliNumber(plan.price)}{' '}
-                    <span className="text-xs font-normal text-[#807a72]">
-                      {plan.price === 0 ? '/ আজীবন ফ্রি' : '/ ১ মাস মেয়াদ'}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-[#0e0e12] border border-white/[0.08] text-xs font-semibold text-emerald-400 flex items-center gap-2 tabular-nums">
-                    <Sparkles className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
-                    <span>
-                      {plan.dailyPosterLimit === -1
-                        ? 'কোনো লিমিট নেই (আনলিমিটেড)'
-                        : `প্রতিদিন ${toBengaliNumber(plan.dailyPosterLimit)} টি পোস্টার`}
-                    </span>
-                  </div>
-
-                  <ul className="space-y-2.5 mt-5 text-xs text-[#b6b0a6]">
-                    {plan.features.map((feat, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-
-                <div>
-                  {plan.id === 'free' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (currentUser) {
-                          setCurrentView('dashboard');
-                        } else {
-                          setIsAuthModalOpen(true);
-                        }
-                      }}
-                      className="w-full py-3 px-4 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] border border-white/[0.08] text-xs font-semibold transition min-h-[44px]"
-                    >
-                      {currentUser ? 'ড্যাশবোর্ডে প্রবেশ করুন' : 'সাইন-আপ করে শুরু করুন'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedUpgradePlan(plan.id as 'pro' | 'enterprise');
-                        setIsPricingModalOpen(true);
-                      }}
-                      className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition min-h-[44px] ${
-                        plan.recommended
-                          ? 'bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e]'
-                          : 'bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-[#d4af37]/30'
-                      }`}
-                    >
-                      <Crown className="w-4 h-4" />
-                      <span>
-                        {plan.id === 'pro'
-                          ? '১৯৯ টাকায় বিকাশ পেমেন্ট ও আপগ্রেড'
-                          : '৪৯৯ টাকায় আনলিমিটেড প্যাক নিন'}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* bKash Payment Info Card */}
@@ -1565,12 +1626,14 @@ export const LandingPageView: React.FC = () => {
               <div>
                 <h4 className="font-bold text-[#f2d77d] text-sm flex flex-wrap items-center gap-2">
                   <span>বিকাশ পার্সোনাল সেন্ড মানি:</span>
-                  <span className="font-mono tabular-nums text-pink-300">{activeBkashNumber}</span>
+                  <span className="font-mono tabular-nums text-pink-300">
+                    {activeBkashNumber || 'চেকআউটের সময় প্রদর্শিত হবে'}
+                  </span>
                   <span className="text-xs font-normal text-[#807a72]">· Send Money</span>
                 </h4>
                 <p className="text-[#b6b0a6] mt-1 leading-relaxed">
                   {isPaymentEnabled
-                    ? 'উক্ত নম্বরে সেন্ড মানি করে ট্রানজেকশন আইডি ও স্ক্রিনশট সাবমিট করলে সুপার এডমিন যাচাই করে আপনার একাউন্ট ১ মাসের জন্য আপগ্রেড করে দেবেন।'
+                    ? 'উক্ত নম্বরে সেন্ড মানি করে ট্রানজেকশন আইডি ও স্ক্রিনশট সাবমিট করলে সুপার এডমিন যাচাই করে আপনার একাউন্ট নির্ধারিত মেয়াদের জন্য আপগ্রেড করে দেবেন।'
                     : 'ম্যানুয়াল বিকাশ চেকআউট সাময়িকভাবে রক্ষণাবেক্ষণের জন্য বন্ধ রয়েছে। অনুগ্রহ করে পরে চেষ্টা করুন।'}
                 </p>
               </div>
@@ -1579,11 +1642,13 @@ export const LandingPageView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                disabled={!activeBkashNumber}
                 onClick={() => {
+                  if (!activeBkashNumber) return;
                   navigator.clipboard.writeText(activeBkashNumber);
                   showToast('বিকাশ নম্বর কপি হয়েছে: ' + activeBkashNumber);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-white/[0.08] font-semibold text-xs transition min-h-[42px]"
+                className="px-4 py-2.5 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] disabled:opacity-45 disabled:cursor-not-allowed text-[#f2d77d] border border-white/[0.08] font-semibold text-xs transition min-h-[42px]"
               >
                 নম্বর কপি করুন
               </button>
@@ -1607,7 +1672,7 @@ export const LandingPageView: React.FC = () => {
       {/* MINIMAL QUIET FOOTER */}
       {/* ────────────────────────────────────────────────────────── */}
       <footer className="border-t border-white/[0.08] bg-[#0e0e12] py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#807a72]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[#807a72]">
           <div className="flex items-center gap-2.5">
             <img
               src={brand.logo || DEFAULT_LOGO}
@@ -1619,20 +1684,41 @@ export const LandingPageView: React.FC = () => {
             <span>ইসলামিক সোশ্যাল মিডিয়া পোস্টার স্টুডিও</span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <button
               type="button"
-              onClick={() => scrollToSection('posters-showcase')}
+              onClick={() => setCurrentView('about')}
               className="hover:text-[#f5f3ee] transition"
             >
-              কালেকশন
+              আমাদের সম্পর্কে
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('pricing-section')}
+              onClick={() => setCurrentView('terms')}
               className="hover:text-[#f5f3ee] transition"
             >
-              প্রাইসিং
+              শর্তাবলী
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentView('privacy')}
+              className="hover:text-[#f5f3ee] transition"
+            >
+              গোপনীয়তা
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentView('refund')}
+              className="hover:text-[#f5f3ee] transition"
+            >
+              রিফান্ড নীতি
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsContactModalOpen(true)}
+              className="text-[#f2d77d] hover:underline font-medium transition"
+            >
+              সাপোর্ট / যোগাযোগ
             </button>
             <button
               type="button"
@@ -1643,10 +1729,22 @@ export const LandingPageView: React.FC = () => {
             >
               {currentUser ? 'ড্যাশবোর্ড' : 'লগইন / সাইন-আপ'}
             </button>
-            <span>সাপোর্ট: realsafikul@gmail.com</span>
           </div>
         </div>
       </footer>
+
+      <PresetBrowserModal
+        isOpen={showPresetBrowser}
+        onClose={() => setShowPresetBrowser(false)}
+        onOpenSaveModal={() => {
+          setShowPresetBrowser(false);
+          scrollToSection('interactive-demo', 'presets');
+        }}
+        onSelectPreset={(preset) => {
+          handleApplyPresetToDemo(preset);
+          scrollToSection('interactive-demo', 'poster');
+        }}
+      />
     </div>
   );
 };

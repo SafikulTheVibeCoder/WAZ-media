@@ -10,14 +10,26 @@ import { LandingPageView } from './components/LandingPageView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { BulkPlannerView } from './components/BulkPlannerView';
 import { RetroPhoneStudioView } from './components/RetroPhoneStudioView';
+import { LegalPagesView } from './components/LegalPagesView';
+import { ContactSupportModal } from './components/ContactSupportModal';
 import { Toast } from './components/Toast';
 import { AuthModal } from './components/AuthModal';
 import { AccessDeniedModal } from './components/AccessDeniedModal';
 import { PricingUpgradeModal } from './components/PricingUpgradeModal';
 
+const LEGAL_VIEWS = new Set(['about', 'terms', 'privacy', 'refund']);
+
 const MainContent: React.FC = () => {
   const { currentView } = useApp();
-  const isLanding = currentView === 'landing';
+  const isLanding = currentView === 'landing' || currentView === 'pricing';
+
+  if (LEGAL_VIEWS.has(currentView)) {
+    return (
+      <main className="flex-1 w-full">
+        <LegalPagesView page={currentView as 'about' | 'terms' | 'privacy' | 'refund'} />
+      </main>
+    );
+  }
 
   if (isLanding) {
     return (
@@ -43,16 +55,17 @@ const MainContent: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const { currentView } = useApp();
-  const isLanding = currentView === 'landing';
+  const isStandalone = currentView === 'landing' || currentView === 'pricing' || LEGAL_VIEWS.has(currentView);
 
   return (
     <div className="min-h-screen bg-[#0b0b0e] text-[#f5f3ee] flex flex-col md:flex-row font-bengali antialiased">
-      {!isLanding && <Sidebar />}
+      {!isStandalone && <Sidebar />}
       <MainContent />
       <Toast />
       <AuthModal />
       <AccessDeniedModal />
       <PricingUpgradeModal />
+      <ContactSupportModal />
     </div>
   );
 };

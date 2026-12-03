@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import {
   PosterConfig,
   BrandConfig,
@@ -11,7 +11,7 @@ import {
   PaymentSettings,
   UserNotification,
 } from '../types';
-import { DEFAULT_POSTER, DEFAULT_BRAND, DEFAULT_LOGO, INITIAL_QUOTES } from '../data/quotes';
+import { DEFAULT_POSTER, DEFAULT_BRAND, DEFAULT_LOGO } from '../data/quotes';
 import { BUILTIN_PRESETS } from '../data/presets';
 import { auth } from '../services/firebase';
 import { onAuthStateChanged, User, signOut as firebaseSignOut } from 'firebase/auth';
@@ -29,7 +29,6 @@ import {
   saveFavoritesToCloud,
   loadUserFavorites,
   migrateLocalStorageToCloud,
-  SUPER_ADMIN_EMAIL,
   recordUserPosterGeneration,
   DEFAULT_PAYMENT_SETTINGS,
   subscribePaymentSettings,
@@ -37,6 +36,37 @@ import {
   markUserNotificationRead,
 } from '../services/firebaseDb';
 import { formatLocalIsoDate } from '../utils/bengaliUtils';
+
+const VIEW_TO_PATH: Record<string, string> = {
+  landing: '/',
+  captions: '/library',
+  poster: '/studio',
+  'retro-phone': '/retro-phone',
+  planner: '/planner',
+  dashboard: '/dashboard',
+  brand: '/branding',
+  saved: '/saved',
+  admin: '/admin',
+  pricing: '/pricing',
+  about: '/about',
+  terms: '/terms',
+  privacy: '/privacy',
+  refund: '/refund',
+};
+
+const PATH_TO_VIEW: Record<string, string> = Object.entries(VIEW_TO_PATH).reduce(
+  (acc, [view, path]) => {
+    acc[path] = view;
+    return acc;
+  },
+  {} as Record<string, string>
+);
+
+function resolveViewFromLocation(): string {
+  if (typeof window === 'undefined') return 'landing';
+  const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
+  return PATH_TO_VIEW[normalized] || 'landing';
+}
 
 interface AppContextType {
   currentView: string;
@@ -104,6 +134,16 @@ interface AppContextType {
   userNotifications: UserNotification[];
   unreadNotificationsCount: number;
   markNotificationRead: (notifId: string) => Promise<void>;
+  // Billing cycle & Contact support modal
+  billingCycle: 'monthly' | 'yearly';
+  setBillingCycle: (cycle: 'monthly' | 'yearly') => void;
+  isContactModalOpen: boolean;
+  setIsContactModalOpen: (open: boolean) => void;
+  // Persisted Quran API extra loaded ayahs in Library
+  extraCuratedAyahs: QuoteItem[];
+  setExtraCuratedAyahs: React.Dispatch<React.SetStateAction<QuoteItem[]>>;
+  curatedBatchPage: number;
+  setCuratedBatchPage: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const STORAGE_KEYS = {
@@ -119,8 +159,30 @@ const STORAGE_KEYS = {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [currentView, setCurrentView] = useState<string>('landing');
+  const [currentView, setCurrentViewState] = useState<string>(() => resolveViewFromLocation());
   const [activeEditingId, setActiveEditingId] = useState<string | null>(null);
+
+  const setCurrentView = useCallback((view: string) => {
+    const resolvedView = VIEW_TO_PATH[view] ? view : 'landing';
+    setCurrentViewState(resolvedView);
+    if (typeof window !== 'undefined') {
+      const targetPath = VIEW_TO_PATH[resolvedView] || '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view: resolvedView }, '', targetPath);
+      }
+      if (resolvedView !== 'pricing') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentViewState(resolveViewFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Initial State from localStorage
   const [poster, setPoster] = useState<PosterConfig>(() => {
@@ -231,27 +293,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Firebase Auth and Cloud Sync states
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<AppUserProfile | null>(null);
+  const [serverSuperAdminVerified, setServerSuperAdminVerified] = useState<boolean>(false);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [isAccessDeniedModalOpen, setIsAccessDeniedModalOpen] = useState<boolean>(false);
   const [accessDeniedAction, setAccessDeniedAction] = useState<string>('পোস্টার তৈরি ও সংরক্ষণ');
 
-  // Pricing & Subscription state
+  // Pricing, Subscription, Contact & Persisted Library API state
   const [isPricingModalOpen, setIsPricingModalOpen] = useState<boolean>(false);
   const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'pro' | 'enterprise'>('pro');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [isContactModalOpen, setIsContactModalOpen] = useState<boolean>(false);
   const [todayPosterCount, setTodayPosterCount] = useState<number>(0);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS);
   const [userNotifications, setUserNotifications] = useState<UserNotification[]>([]);
+  const [extraCuratedAyahs, setExtraCuratedAyahs] = useState<QuoteItem[]>([]);
+  const [curatedBatchPage, setCuratedBatchPage] = useState<number>(0);
 
-  // RBAC computed properties
+  // RBAC computed properties (server-verified or persisted Firestore super_admin role)
   const isSuperAdmin = Boolean(
-    (currentUser?.email && currentUser.email.toLowerCase().trim() === SUPER_ADMIN_EMAIL.toLowerCase()) ||
-    userProfile?.role === 'super_admin'
+    serverSuperAdminVerified || userProfile?.role === 'super_admin'
   );
 
   const isApproved = Boolean(
@@ -397,11 +464,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setIsAuthLoading(false);
 
       if (user) {
-        // Automatically take authenticated user to dashboard from landing page
-        setCurrentView((prev) => (prev === 'landing' ? 'dashboard' : prev));
+        // Automatically take authenticated user to dashboard only when sitting on root landing view
+        setCurrentViewState((prev) => {
+          if (prev === 'landing') {
+            if (typeof window !== 'undefined' && window.location.pathname === '/') {
+              window.history.pushState({ view: 'dashboard' }, '', VIEW_TO_PATH.dashboard);
+            }
+            return 'dashboard';
+          }
+          return prev;
+        });
         try {
-          // Sync profile to users collection with super_admin logic
-          const profile = await syncUserProfile(user);
+          let verifiedSuperAdmin = false;
+          try {
+            const idToken = await user.getIdToken();
+            const verifyRes = await fetch('/api/admin/verify', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${idToken}` },
+            });
+            if (verifyRes.ok) {
+              const verifyData = await verifyRes.json();
+              verifiedSuperAdmin = Boolean(verifyData?.isSuperAdmin);
+            }
+          } catch {
+            verifiedSuperAdmin = false;
+          }
+          setServerSuperAdminVerified(verifiedSuperAdmin);
+
+          // Sync profile to users collection with server-verified super_admin status
+          const profile = await syncUserProfile(user, verifiedSuperAdmin);
           setUserProfile(profile);
           const todayDateStr = formatLocalIsoDate(new Date());
           setTodayPosterCount(
@@ -448,6 +539,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           console.warn('Initial cloud load warning:', err);
         }
       } else {
+        setServerSuperAdminVerified(false);
         setUserProfile(null);
         setTodayPosterCount(0);
       }
@@ -518,10 +610,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [activePresetId]);
 
   const showToast = (msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setToast(msg);
-    setTimeout(() => {
-      setToast((curr) => (curr === msg ? null : curr));
-    }, 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
   };
 
   const updatePosterField = <K extends keyof PosterConfig>(field: K, value: PosterConfig[K]) => {
@@ -1020,6 +1117,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         userNotifications,
         unreadNotificationsCount,
         markNotificationRead,
+        billingCycle,
+        setBillingCycle,
+        isContactModalOpen,
+        setIsContactModalOpen,
+        extraCuratedAyahs,
+        setExtraCuratedAyahs,
+        curatedBatchPage,
+        setCuratedBatchPage,
       }}
     >
       {children}

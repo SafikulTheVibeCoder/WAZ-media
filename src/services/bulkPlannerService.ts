@@ -34,45 +34,64 @@ const MONTH_NAMES_BN = [
   'ডিসেম্বর',
 ];
 
+function pickUnused(pool: typeof INITIAL_QUOTES, usedQuoteIds: Set<string>, seed: number) {
+  const available = pool.filter((q) => !usedQuoteIds.has(q.id));
+  if (available.length > 0) {
+    return available[seed % available.length];
+  }
+  return null;
+}
+
 /**
- * Find the most contextually relevant quote for an event or topic
+ * Find the most contextually relevant unused quote for an event or topic
  */
-function findBestQuoteForOccasion(category: string, preferredTopic?: string, fallbackSeed = 0) {
+function findBestQuoteForOccasion(
+  category: string,
+  preferredTopic: string | undefined,
+  fallbackSeed: number,
+  usedQuoteIds: Set<string>
+) {
   // Try matching preferredTopic in quotes
   if (preferredTopic) {
-    const matched = INITIAL_QUOTES.find((q) =>
-      q.topic?.toLowerCase().includes(preferredTopic.toLowerCase()) ||
-      q.bn.toLowerCase().includes(preferredTopic.toLowerCase())
+    const topicMatches = INITIAL_QUOTES.filter(
+      (q) =>
+        q.topic?.toLowerCase().includes(preferredTopic.toLowerCase()) ||
+        q.bn.toLowerCase().includes(preferredTopic.toLowerCase())
     );
-    if (matched) return matched;
+    const chosen = pickUnused(topicMatches, usedQuoteIds, fallbackSeed);
+    if (chosen) return chosen;
   }
 
   // Category matching
   if (category === 'jummah') {
     const jummahQuotes = INITIAL_QUOTES.filter((q) => q.cats.includes('জুমার দিন'));
-    if (jummahQuotes.length > 0) {
-      return jummahQuotes[fallbackSeed % jummahQuotes.length];
-    }
+    const chosen = pickUnused(jummahQuotes, usedQuoteIds, fallbackSeed);
+    if (chosen) return chosen;
   }
 
   if (category === 'ramadan' || category === 'fasting') {
-    const fastingQuotes = INITIAL_QUOTES.filter((q) =>
-      q.bn.includes('রোজা') || q.bn.includes('রমজান') || q.cats.includes('তাওবা ও ক্ষমা') || q.cats.includes('সবর ও শোকর')
+    const fastingQuotes = INITIAL_QUOTES.filter(
+      (q) =>
+        q.bn.includes('রোজা') ||
+        q.bn.includes('রমজান') ||
+        q.cats.includes('তাওবা ও ক্ষমা') ||
+        q.cats.includes('সবর ও শোকর')
     );
-    if (fastingQuotes.length > 0) {
-      return fastingQuotes[fallbackSeed % fastingQuotes.length];
-    }
+    const chosen = pickUnused(fastingQuotes, usedQuoteIds, fallbackSeed);
+    if (chosen) return chosen;
   }
 
   if (category === 'special_night' || category === 'eid') {
-    const nightQuotes = INITIAL_QUOTES.filter((q) => q.cats.includes('দোয়া') || q.cats.includes('তাওবা ও ক্ষমা'));
-    if (nightQuotes.length > 0) {
-      return nightQuotes[fallbackSeed % nightQuotes.length];
-    }
+    const nightQuotes = INITIAL_QUOTES.filter(
+      (q) => q.cats.includes('দোয়া') || q.cats.includes('তাওবা ও ক্ষমা')
+    );
+    const chosen = pickUnused(nightQuotes, usedQuoteIds, fallbackSeed);
+    if (chosen) return chosen;
   }
 
-  // General rotating seed across all verified quotes
-  return INITIAL_QUOTES[fallbackSeed % INITIAL_QUOTES.length];
+  // General unused rotating seed across all verified quotes
+  const fallbackUnused = pickUnused(INITIAL_QUOTES, usedQuoteIds, fallbackSeed);
+  return fallbackUnused || INITIAL_QUOTES[fallbackSeed % INITIAL_QUOTES.length];
 }
 
 /**
@@ -84,6 +103,7 @@ export function generateBulkMediaPlan(
 ): BulkMediaPlanResult {
   const totalDays = timeframe === 'week' ? 7 : timeframe === 'ramadan_30' ? 30 : 30;
   const items: BulkPosterScheduleItem[] = [];
+  const usedQuoteIds = new Set<string>();
 
   let specialEventsCount = 0;
   let jummahCount = 0;
@@ -94,13 +114,19 @@ export function generateBulkMediaPlan(
 
     const hijri = getHijriDateDetails(targetDate);
     const occasion = detectIslamicOccasion(targetDate, hijri);
+    const dayOfWeek = targetDate.getDay(); // 5 = Friday
 
     if (occasion.isSpecial) specialEventsCount++;
-    if (occasion.category === 'jummah') jummahCount++;
+    if (occasion.category === 'jummah' || dayOfWeek === 5) jummahCount++;
 
-    const quote = findBestQuoteForOccasion(occasion.category, occasion.preferredTopic, i * 7 + 3);
+    const quote = findBestQuoteForOccasion(
+      occasion.category,
+      occasion.preferredTopic,
+      i * 7 + 3,
+      usedQuoteIds
+    );
+    usedQuoteIds.add(quote.id);
 
-    const dayOfWeek = targetDate.getDay();
     const dayName = DAY_NAMES_BN[dayOfWeek];
 
     const gDay = toBengaliNumber(targetDate.getDate());

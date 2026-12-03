@@ -39,8 +39,18 @@ import {
 } from 'lucide-react';
 
 export const CaptionsView: React.FC = () => {
-  const { loadQuoteToPoster, showToast, toggleFavorite, isFavorite, incrementStat, brand } =
-    useApp();
+  const {
+    loadQuoteToPoster,
+    showToast,
+    toggleFavorite,
+    isFavorite,
+    incrementStat,
+    brand,
+    extraCuratedAyahs,
+    setExtraCuratedAyahs,
+    curatedBatchPage,
+    setCuratedBatchPage,
+  } = useApp();
 
   const [activeTabMode, setActiveTabMode] = useState<'curated' | 'quran' | 'hadith'>('curated');
 
@@ -50,8 +60,6 @@ export const CaptionsView: React.FC = () => {
   const [selectedType, setSelectedType] = useState<string>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [extraCuratedAyahs, setExtraCuratedAyahs] = useState<QuoteItem[]>([]);
-  const [curatedBatchPage, setCuratedBatchPage] = useState(1);
   const [isLoadingMoreCurated, setIsLoadingMoreCurated] = useState(false);
 
   // 2. Quran API Browser State
@@ -125,20 +133,36 @@ export const CaptionsView: React.FC = () => {
       const nextPage = curatedBatchPage + 1;
       const batch = await fetchDynamicQuranBatch(nextPage, 20);
       if (batch.length > 0) {
-        const newItems: QuoteItem[] = batch.map((item, idx) => ({
-          id: `dyn-q-${item.surahNumber}-${item.ayahNumber}-${Date.now()}-${idx}`,
-          type: 'quran',
-          ar: item.arabicText,
-          bn: item.bengaliText,
-          ref: item.reference,
-          topic: `${item.surahNameBn} আয়াত ${item.ayahNumber}`,
-          cats: ['কুরআন', 'কুরআন ও জ্ঞান'],
-        }));
-        setExtraCuratedAyahs((prev) => [...prev, ...newItems]);
-        setCuratedBatchPage(nextPage);
-        showToast(
-          `কুরআন এপিআই থেকে আরও ${toBengaliNumber(newItems.length)}টি আয়াত লোড করা হয়েছে!`
+        const existingRefs = new Set(
+          [...INITIAL_QUOTES, ...extraCuratedAyahs].map((item) => item.ref.trim())
         );
+        const newItems: QuoteItem[] = [];
+        for (const item of batch) {
+          const refTrimmed = item.reference.trim();
+          if (existingRefs.has(refTrimmed)) continue;
+          existingRefs.add(refTrimmed);
+          newItems.push({
+            id: `dyn-q-${item.surahNumber}-${item.ayahNumber}`,
+            type: 'quran',
+            ar: item.arabicText,
+            bn: item.bengaliText,
+            ref: item.reference,
+            topic: `${item.surahNameBn} আয়াত ${item.ayahNumber}`,
+            cats: ['কুরআন ও জ্ঞান'],
+          });
+        }
+        setCuratedBatchPage(nextPage);
+        if (newItems.length > 0) {
+          setExtraCuratedAyahs((prev) => [...prev, ...newItems]);
+          if (selectedCategory !== 'সব') setSelectedCategory('সব');
+          if (onlyFavorites) setOnlyFavorites(false);
+          if (selectedType !== 'all' && selectedType !== 'quran') setSelectedType('all');
+          showToast(
+            `কুরআন এপিআই থেকে আরও ${toBengaliNumber(newItems.length)}টি নতুন আয়াত লোড করা হয়েছে!`
+          );
+        } else {
+          showToast('নতুন কোনো ভিন্ন আয়াত পাওয়া যায়নি, পরবর্তী ব্যাচে চেষ্টা করুন');
+        }
       } else {
         showToast('নতুন আয়াত লোড করতে সমস্যা হয়েছে');
       }
@@ -267,7 +291,7 @@ export const CaptionsView: React.FC = () => {
           const formatted: HadithItem[] = data.items.map((it: any, idx: number) => ({
             id: it.id || `h-${idx}-${Date.now()}`,
             type: 'hadith',
-            book: (it.ref?.includes('বুখারি')
+            book: (it.ref?.includes('বুখারি') || it.ref?.includes('বুখারী')
               ? 'bukhari'
               : it.ref?.includes('মুসলিম')
               ? 'muslim'
@@ -526,7 +550,7 @@ export const CaptionsView: React.FC = () => {
             )}
 
             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/[0.06]">
-              {CATEGORIES.map((cat) => (
+              {CATEGORIES.filter((cat) => cat !== 'কুরআন' && cat !== 'হাদিস').map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -537,7 +561,7 @@ export const CaptionsView: React.FC = () => {
                       : 'bg-[#1b1b22] text-[#b6b0a6] hover:text-[#f5f3ee]'
                   }`}
                 >
-                  {cat}
+                  {cat === 'সব' ? 'সব বিষয়' : cat}
                 </button>
               ))}
             </div>

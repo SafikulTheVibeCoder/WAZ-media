@@ -47,6 +47,7 @@ import {
   AlertCircle,
   Plus,
   Smartphone,
+  Lock,
 } from 'lucide-react';
 
 export const PosterStudioView: React.FC = () => {
@@ -608,7 +609,7 @@ export const PosterStudioView: React.FC = () => {
                         applyPreset(e.target.value);
                       }
                     }}
-                    className="bg-transparent text-[#f5f3ee] text-xs font-medium outline-none cursor-pointer max-w-[140px] sm:max-w-[200px] truncate"
+                    className="bg-transparent text-[#f5f3ee] text-xs font-medium outline-none cursor-pointer max-w-[180px] sm:max-w-[230px]"
                     title="প্রিসেট স্টাইল পরিবর্তন করুন"
                   >
                     <option value="" disabled className="bg-[#141419] text-[#807a72]">
@@ -728,61 +729,98 @@ export const PosterStudioView: React.FC = () => {
               )}
             </div>
 
+            {/* Pre-click Lock Helper Notice */}
+            {(!currentUser || !isApproved) && (
+              <div className="w-full px-3.5 py-2.5 rounded-xl bg-amber-950/30 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+                <span className="inline-flex items-center gap-2">
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    {!currentUser
+                      ? 'ডাউনলোড, ছবি কপি ও সেভ ফিচার আনলক করতে ফ্রি সাইন-ইন প্রয়োজন।'
+                      : 'এক্সপোর্ট ও সেভ করার জন্য একাউন্ট অনুমোদন বা প্যাকেজ আপগ্রেড প্রয়োজন।'}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => triggerAccessGuard('পোস্টার এক্সপোর্ট ও সেভ')}
+                  className="text-[#f2d77d] hover:underline font-semibold shrink-0"
+                >
+                  {!currentUser ? 'সাইন-ইন / শুরু করুন →' : 'বিস্তারিত দেখুন →'}
+                </button>
+              </div>
+            )}
+
             {/* Quick Export & Save Actions */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="w-full grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
               <button
                 type="button"
                 disabled={isExporting}
                 onClick={() => handleDownload('png')}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e] font-bold text-xs transition active:scale-[0.98] min-h-[44px] disabled:opacity-60"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#d4af37] hover:bg-[#e3be47] text-[#0b0b0e] font-bold text-xs transition active:scale-[0.98] min-h-[44px] disabled:opacity-60"
               >
-                <Download className="w-4 h-4 shrink-0" />
-                <span className="truncate">PNG ডাউনলোড</span>
+                {(!currentUser || !isApproved) ? (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Download className="w-4 h-4 shrink-0" />
+                )}
+                <span>PNG ডাউনলোড</span>
               </button>
 
               <button
                 type="button"
                 disabled={isExporting}
                 onClick={() => handleDownload('jpeg')}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-medium text-xs border border-white/[0.08] transition min-h-[44px] disabled:opacity-60"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-medium text-xs border border-white/[0.08] transition min-h-[44px] disabled:opacity-60"
               >
-                <Download className="w-4 h-4 text-[#d4af37] shrink-0" />
-                <span className="truncate">JPG ডাউনলোড</span>
+                {(!currentUser || !isApproved) ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : (
+                  <Download className="w-4 h-4 text-[#d4af37] shrink-0" />
+                )}
+                <span>JPG ডাউনলোড</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyImage}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-medium text-xs border border-white/[0.08] transition min-h-[44px]"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-medium text-xs border border-white/[0.08] transition min-h-[44px]"
                 title="সরাসরি সোশ্যাল মিডিয়ায় পেস্ট করতে"
               >
                 {copiedImg ? (
                   <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                ) : (!currentUser || !isApproved) ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 ) : (
                   <Copy className="w-4 h-4 text-[#d4af37] shrink-0" />
                 )}
-                <span className="truncate">{copiedImg ? 'ছবি কপি!' : 'ছবি কপি'}</span>
+                <span>{copiedImg ? 'ছবি কপি!' : 'ছবি কপি'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleSave}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] font-semibold text-xs border border-[#d4af37]/30 transition min-h-[44px]"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] font-semibold text-xs border border-[#d4af37]/30 transition min-h-[44px]"
               >
-                <Save className="w-4 h-4 text-[#d4af37] shrink-0" />
-                <span className="truncate">
-                  {activeEditingId ? 'ডিজাইন আপডেট' : 'ডিজাইন সেভ'}
-                </span>
+                {(!currentUser || !isApproved) ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : (
+                  <Save className="w-4 h-4 text-[#d4af37] shrink-0" />
+                )}
+                <span>{activeEditingId ? 'ডিজাইন আপডেট' : 'ডিজাইন সেভ'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowSavePresetModal(true)}
-                className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-semibold text-xs border border-white/[0.08] transition min-h-[44px]"
+                className="col-span-2 sm:col-span-2 xl:col-span-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#f5f3ee] font-semibold text-xs border border-white/[0.08] transition min-h-[44px]"
                 title="ভবিষ্যতে ব্যবহারের জন্য বর্তমান স্টাইল প্রিসেট হিসেবে সেভ করুন"
               >
-                <Bookmark className="w-4 h-4 text-[#d4af37] shrink-0" />
-                <span className="truncate">প্রিসেট সেভ</span>
+                {(!currentUser || !isApproved) ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : (
+                  <Bookmark className="w-4 h-4 text-[#d4af37] shrink-0" />
+                )}
+                <span>প্রিসেট সেভ</span>
               </button>
             </div>
 
@@ -871,7 +909,7 @@ export const PosterStudioView: React.FC = () => {
                         className="w-3 h-3 rounded-sm border border-black/20 shrink-0"
                         style={{ backgroundColor: '#F5EBDD' }}
                       />
-                      <span className="text-xs font-semibold text-[#f5f3ee] truncate">
+                      <span className="text-xs font-semibold text-[#f5f3ee] leading-snug">
                         {isEditorialPaper
                           ? 'হাতে তৈরি কাগজ মিনিমাল সক্রিয়'
                           : 'হাতে তৈরি কাগজ মিনিমাল (Textured Paper)'}
@@ -1079,7 +1117,7 @@ export const PosterStudioView: React.FC = () => {
                           key={t.id}
                           type="button"
                           onClick={() => handleThemeSelect(t.id)}
-                          className={`p-3 rounded-xl border text-left transition relative overflow-hidden flex flex-col justify-between h-24 ${
+                          className={`p-3 rounded-xl border text-left transition relative overflow-hidden flex flex-col justify-between min-h-[96px] ${
                             poster.theme === t.id
                               ? 'border-[#d4af37] ring-1 ring-[#d4af37]'
                               : 'border-white/[0.08] hover:border-white/25'
@@ -1104,7 +1142,7 @@ export const PosterStudioView: React.FC = () => {
                             )}
                           </div>
                           <span
-                            className="text-[11px] opacity-90 truncate font-medium"
+                            className="text-[11px] opacity-90 leading-snug font-medium mt-1.5"
                             style={{ color: isLightCard ? '#2e2a24' : t.text }}
                           >
                             {t.bgDesc}
@@ -1120,7 +1158,7 @@ export const PosterStudioView: React.FC = () => {
                       <p className="text-xs font-bold text-[#F7B500]">
                         রেট্রো ফিচার ফোন পোস্টার স্টুডিও
                       </p>
-                      <p className="text-[11px] text-[#b6b0a6] truncate">
+                      <p className="text-[11px] text-[#b6b0a6] leading-snug">
                         সময় (10:34), সিগন্যাল, ব্যাটারি ও বটম ট্যাগ এডিট করতে খুলুন
                       </p>
                     </div>
@@ -1609,7 +1647,7 @@ export const PosterStudioView: React.FC = () => {
                       isEditorialPaper ? 'opacity-45 pointer-events-none' : 'cursor-pointer'
                     }`}
                   >
-                    <span className="text-xs text-[#f5f3ee] truncate">
+                    <span className="text-xs text-[#f5f3ee] leading-snug break-words">
                       ট্যাগলাইন ({brand.tagline})
                     </span>
                     <input
@@ -1621,7 +1659,7 @@ export const PosterStudioView: React.FC = () => {
                   </label>
 
                   <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0e0e12] border border-white/[0.08] cursor-pointer gap-3">
-                    <span className="text-xs text-[#f5f3ee] truncate">
+                    <span className="text-xs text-[#f5f3ee] leading-snug break-words">
                       সোশ্যাল হ্যান্ডেল ({brand.handle})
                     </span>
                     <input
@@ -1975,7 +2013,7 @@ export const PosterStudioView: React.FC = () => {
                   />
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                  {CATEGORIES.map((cat) => (
+                  {CATEGORIES.filter((cat) => cat !== 'কুরআন' && cat !== 'হাদিস').map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -1986,7 +2024,7 @@ export const PosterStudioView: React.FC = () => {
                           : 'bg-[#1b1b22] text-[#b6b0a6] hover:text-[#f5f3ee]'
                       }`}
                     >
-                      {cat}
+                      {cat === 'সব' ? 'সব বিষয়' : cat}
                     </button>
                   ))}
                 </div>
@@ -2008,14 +2046,14 @@ export const PosterStudioView: React.FC = () => {
                           ? 'সহীহ হাদিস'
                           : 'ইসলামিক উক্তি'}
                       </span>
-                      <span className="text-[#807a72] truncate">{q.ref}</span>
+                      <span className="text-[#807a72]">{q.ref}</span>
                     </div>
                     {q.ar && (
-                      <p dir="rtl" className="font-arabic text-base text-[#f2d77d] mb-1 line-clamp-1">
+                      <p dir="rtl" className="font-arabic text-base text-[#f2d77d] mb-1.5 leading-relaxed">
                         {q.ar}
                       </p>
                     )}
-                    <p className="font-bengali text-xs text-[#f5f3ee] line-clamp-2 leading-relaxed">
+                    <p className="font-bengali text-xs text-[#f5f3ee] leading-relaxed">
                       {q.bn}
                     </p>
                   </button>
@@ -2189,14 +2227,14 @@ export const PosterStudioView: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
                       <span className="font-semibold text-[#d4af37]">{h.topic}</span>
-                      <span className="text-[#807a72] truncate">{h.ref}</span>
+                      <span className="text-[#807a72]">{h.ref}</span>
                     </div>
                     {h.ar && (
-                      <p dir="rtl" className="font-arabic text-base text-[#f2d77d] mb-1 line-clamp-1">
+                      <p dir="rtl" className="font-arabic text-base text-[#f2d77d] mb-1.5 leading-relaxed">
                         {h.ar}
                       </p>
                     )}
-                    <p className="font-bengali text-xs text-[#f5f3ee] line-clamp-2 leading-relaxed">
+                    <p className="font-bengali text-xs text-[#f5f3ee] leading-relaxed">
                       {h.bn}
                     </p>
                   </button>

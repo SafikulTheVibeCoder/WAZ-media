@@ -7,7 +7,7 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth';
-import { SUPER_ADMIN_EMAIL, syncUserProfile } from '../services/firebaseDb';
+import { syncUserProfile } from '../services/firebaseDb';
 import { ModalShell } from './ui/ModalShell';
 import {
   Cloud,
@@ -75,7 +75,7 @@ export const AuthModal: React.FC = () => {
       ) {
         setDomainErrorHost(currentHostname);
         setAuthError(
-          `গুগল ওঅথ অথোরাইজড ডোমেইন প্রয়োজন: "${currentHostname}" ডোমেইনটি Firebase Console-এ যোগ করতে হবে। নিচের বাটনে ক্লিক করে সুপার এডমিন বা ইমেইল দিয়েও লগইন করতে পারেন।`
+          `গুগল ওঅথ অথোরাইজড ডোমেইন প্রয়োজন: "${currentHostname}" ডোমেইনটি Firebase Console-এ যোগ করতে হবে। বিকল্প হিসেবে ইমেইল ও পাসওয়ার্ড দিয়েও লগইন করতে পারেন।`
         );
       } else if (err.code === 'auth/popup-blocked') {
         setAuthError(
@@ -156,14 +156,6 @@ export const AuthModal: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleSuperAdminQuickFill = () => {
-    setActiveTab('login');
-    setEmail(SUPER_ADMIN_EMAIL);
-    setPassword('admin123456');
-    setAuthError(null);
-    showToast('সুপার এডমিন ইমেইল পূরণ করা হয়েছে');
   };
 
   const handleCopyHostname = () => {
@@ -302,7 +294,7 @@ export const AuthModal: React.FC = () => {
             {/* Footer / Sign Out */}
             <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08]">
               <span className="text-[11px] text-[#807a72]">
-                সুপার এডমিন: {SUPER_ADMIN_EMAIL}
+                নিরাপদ ক্লাউড সেশন সক্রিয়
               </span>
               <button
                 type="button"
@@ -389,14 +381,6 @@ export const AuthModal: React.FC = () => {
                     <span>{copiedHost ? 'কপি হয়েছে' : 'কপি'}</span>
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSuperAdminQuickFill}
-                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#1b1b22] hover:bg-[#23232c] text-[#f2d77d] border border-white/10 text-xs font-semibold transition"
-                >
-                  <Crown className="w-3.5 h-3.5 text-[#d4af37]" />
-                  <span>ইমেইল দিয়ে সুপার এডমিন ({SUPER_ADMIN_EMAIL}) লগইন</span>
-                </button>
               </div>
             )}
 
@@ -414,9 +398,7 @@ export const AuthModal: React.FC = () => {
             {activeTab === 'google' && (
               <div className="space-y-4 text-center py-1">
                 <p className="text-xs text-[#b6b0a6] leading-relaxed max-w-sm mx-auto">
-                  আপনার গুগল একাউন্ট দিয়ে ১-ক্লিকে সাইন-ইন করুন। সুপার এডমিন একাউন্ট (
-                  <span className="text-[#f2d77d] font-medium">{SUPER_ADMIN_EMAIL}</span>)
-                  স্বয়ংক্রিয়ভাবে সুপার এডমিন প্রিভিলেজ পাবে।
+                  আপনার গুগল একাউন্ট দিয়ে ১-ক্লিকে নিরাপদে সাইন-ইন করুন এবং সকল ডিজাইন ও ব্র্যান্ড সেটিংস ক্লাউডে সংরক্ষণ করুন।
                 </p>
 
                 <button
@@ -445,17 +427,6 @@ export const AuthModal: React.FC = () => {
                   </svg>
                   <span>{isLoading ? 'সংযুক্ত হচ্ছে...' : 'Google দিয়ে সাইন-ইন করুন'}</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleSuperAdminQuickFill}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1b1b22] hover:bg-[#23232c] text-[#b6b0a6] hover:text-[#f2d77d] border border-white/[0.08] text-xs font-medium transition min-h-[40px]"
-                >
-                  <Crown className="w-3.5 h-3.5 text-[#d4af37]" />
-                  <span>
-                    সুপার এডমিন (<span className="font-mono">{SUPER_ADMIN_EMAIL}</span>) দ্রুত লগইন
-                  </span>
-                </button>
               </div>
             )}
 
@@ -472,7 +443,7 @@ export const AuthModal: React.FC = () => {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="realsafikul@gmail.com"
+                      placeholder="name@example.com"
                       required
                       className="w-full pl-10 pr-4 py-2.5 bg-[#0e0e12] border border-white/10 rounded-xl text-sm text-[#f5f3ee] focus:border-[#d4af37] outline-none"
                     />

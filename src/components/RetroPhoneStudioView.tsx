@@ -566,7 +566,7 @@ export const RetroPhoneStudioView: React.FC = () => {
                         background: `radial-gradient(circle, ${p.centerHex} 0%, ${p.midHex} 70%, ${p.edgeHex} 100%)`,
                       }}
                     />
-                    <span className="text-xs font-medium truncate">{p.label}</span>
+                    <span className="text-xs font-medium leading-snug">{p.label}</span>
                   </button>
                 );
               })}

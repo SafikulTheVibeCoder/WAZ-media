@@ -41,9 +41,28 @@ export const BulkPlannerView: React.FC = () => {
     return generateBulkMediaPlan(dateObj, timeframe);
   }, [startDateStr, timeframe]);
 
+  const formattedStartDateBn = useMemo(() => {
+    const parts = startDateStr.split('-');
+    if (parts.length !== 3) return '';
+    return `${toBengaliNumber(parts[2])}/${toBengaliNumber(parts[1])}/${toBengaliNumber(parts[0])}`;
+  }, [startDateStr]);
+
   const filteredItems = useMemo(() => {
     if (filterCategory === 'all') return mediaPlan.items;
     if (filterCategory === 'special') return mediaPlan.items.filter((item) => item.isSpecialOccasion);
+    if (filterCategory === 'jummah') {
+      return mediaPlan.items.filter(
+        (item) => item.occasionCategory === 'jummah' || item.dayName === 'শুক্রবার'
+      );
+    }
+    if (filterCategory === 'ramadan') {
+      return mediaPlan.items.filter(
+        (item) =>
+          item.occasionCategory === 'ramadan' ||
+          item.hijriMonthNumber === 9 ||
+          item.occasionCategory === 'fasting'
+      );
+    }
     return mediaPlan.items.filter((item) => item.occasionCategory === filterCategory);
   }, [mediaPlan.items, filterCategory]);
 
@@ -278,6 +297,14 @@ export const BulkPlannerView: React.FC = () => {
             onChange={(e) => setStartDateStr(e.target.value)}
             className="bg-[#0e0e12] border border-white/10 text-[#f5f3ee] text-xs rounded-xl px-3 py-2 focus:border-[#d4af37] outline-none min-h-[38px]"
           />
+          {formattedStartDateBn && (
+            <span
+              data-testid="planner-start-date-bn"
+              className="px-2.5 py-2 rounded-xl bg-[#0e0e12] border border-[#d4af37]/25 text-xs font-mono font-semibold text-[#f2d77d] tabular-nums"
+            >
+              {formattedStartDateBn}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setStartDateStr(formatLocalIsoDate(new Date()))}
@@ -485,7 +512,7 @@ export const BulkPlannerView: React.FC = () => {
                         {item.quoteSnippet.ar}
                       </p>
                     )}
-                    <p className="text-xs text-[#f5f3ee] leading-relaxed line-clamp-3">
+                    <p className="text-xs text-[#f5f3ee] leading-relaxed">
                       “{item.quoteSnippet.bn}”
                     </p>
                     <div className="text-[11px] text-[#807a72] pt-1.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
@@ -588,7 +615,7 @@ export const BulkPlannerView: React.FC = () => {
                     </div>
                   </td>
                   <td className="py-3 px-3.5">
-                    <p className="text-xs text-[#f5f3ee] line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#f5f3ee] leading-relaxed">
                       “{item.quoteSnippet.bn}”
                     </p>
                     <div className="text-[11px] text-[#807a72] mt-0.5">
@@ -599,7 +626,7 @@ export const BulkPlannerView: React.FC = () => {
                     <div className="text-xs font-semibold text-[#d4af37] whitespace-nowrap">
                       {item.recommendedPostTime}
                     </div>
-                    <div className="text-[11px] text-[#807a72] line-clamp-2 mt-0.5">
+                    <div className="text-[11px] text-[#807a72] mt-0.5 leading-relaxed">
                       {item.publishingGuideline}
                     </div>
                   </td>

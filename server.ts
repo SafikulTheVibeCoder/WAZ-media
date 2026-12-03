@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -37,7 +38,13 @@ function generateFallbackSeo(data: {
   const brand = data.brandName || 'WAZ MEDIA';
   const handle = data.brandHandle || '@wazmedia.bd';
   const refClean = data.ref || 'কুরআনুল কারীম';
-  const isHadith = refClean.includes('হাদিস') || refClean.includes('বুখারি') || refClean.includes('মুসলিম') || refClean.includes('তিরমিযি');
+  const isHadith =
+    refClean.includes('হাদিস') ||
+    refClean.includes('বুখারি') ||
+    refClean.includes('বুখারী') ||
+    refClean.includes('মুসলিম') ||
+    refClean.includes('তিরমিযি') ||
+    refClean.includes('তিরমিযী');
 
   const categoryTitle = isHadith ? 'নবীজি (সা.) এর অমূল্য বাণী' : 'পবিত্র কুরআনের আলোকবর্তিকা';
   const seoTitle = `${data.topic ? data.topic + ' — ' : ''}${categoryTitle} | ${refClean}`;
@@ -89,6 +96,113 @@ async function startServer() {
   const PORT = 3000;
 
   app.use(express.json({ limit: '10mb' }));
+
+  const getFirebaseWebApiKey = (): string => {
+    if (process.env.VITE_FIREBASE_API_KEY) {
+      return process.env.VITE_FIREBASE_API_KEY;
+    }
+    try {
+      const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        return typeof parsed.apiKey === 'string' ? parsed.apiKey : '';
+      }
+    } catch {
+      // ignore read failure
+    }
+    return '';
+  };
+
+  interface ContactSubmission {
+    id: string;
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+    createdAt: string;
+  }
+  const contactSubmissions: ContactSubmission[] = [];
+
+  // Server-side Super Admin verification using Firebase ID token
+  app.post('/api/admin/verify', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const configuredAdminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+
+      if (!idToken || !configuredAdminEmail) {
+        return res.json({ isSuperAdmin: false });
+      }
+
+      const webApiKey = getFirebaseWebApiKey();
+      if (!webApiKey) {
+        return res.json({ isSuperAdmin: false });
+      }
+
+      const verifyRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webApiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        }
+      );
+
+      if (!verifyRes.ok) {
+        return res.json({ isSuperAdmin: false });
+      }
+
+      const data: any = await verifyRes.json();
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : '';
+      const emailVerified = Boolean(user?.emailVerified);
+
+      return res.json({
+        isSuperAdmin: emailVerified && email === configuredAdminEmail,
+      });
+    } catch {
+      return res.json({ isSuperAdmin: false });
+    }
+  });
+
+  // Public Contact & Support submission endpoint (replaces direct personal mailto)
+  app.post('/api/contact', (req: Request, res: Response) => {
+    const body = req.body || {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+
+    if (name.length < 2 || name.length > 100) {
+      return res.status(400).json({ error: 'অনুগ্রহ করে আপনার সঠিক নাম লিখুন (২-১০০ অক্ষর)।' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
+      return res.status(400).json({ error: 'অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা দিন।' });
+    }
+    if (subject.length < 2 || subject.length > 150) {
+      return res.status(400).json({ error: 'অনুগ্রহ করে বার্তার বিষয় লিখুন।' });
+    }
+    if (message.length < 5 || message.length > 2000) {
+      return res.status(400).json({ error: 'অনুগ্রহ করে বিস্তারিত বার্তা লিখুন (কমপক্ষে ৫ অক্ষর)।' });
+    }
+
+    contactSubmissions.unshift({
+      id: `contact_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      email,
+      subject,
+      message,
+      createdAt: new Date().toISOString(),
+    });
+    if (contactSubmissions.length > 200) {
+      contactSubmissions.length = 200;
+    }
+
+    return res.json({
+      success: true,
+      message: 'আপনার বার্তা সফলভাবে গ্রহণ করা হয়েছে। শীঘ্রই আমাদের সাপোর্ট টিম যোগাযোগ করবে।',
+    });
+  });
 
   // API endpoint for SEO-optimized Facebook caption & title generation
   app.post('/api/generate-caption', async (req: Request, res: Response) => {

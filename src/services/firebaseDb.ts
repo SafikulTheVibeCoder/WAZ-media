@@ -43,8 +43,6 @@ import {
 } from '../types';
 import { User } from 'firebase/auth';
 
-export const SUPER_ADMIN_EMAIL = 'realsafikul@gmail.com';
-
 export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   bkashNumber: INITIAL_BKASH_NUMBER,
   paymentEnabled: true,
@@ -55,12 +53,13 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
 /**
  * Sync user profile to Firestore with RBAC role, plan, and status logic
  */
-export async function syncUserProfile(user: User): Promise<AppUserProfile> {
+export async function syncUserProfile(
+  user: User,
+  isVerifiedSuperAdmin: boolean = false
+): Promise<AppUserProfile> {
   const path = `users/${user.uid}`;
   const now = new Date().toISOString();
   const todayDateStr = formatLocalIsoDate(new Date());
-  const normalizedEmail = (user.email || '').toLowerCase().trim();
-  const isSuperAdminEmail = normalizedEmail === SUPER_ADMIN_EMAIL.toLowerCase();
 
   try {
     const userDocRef = doc(db, 'users', user.uid);
@@ -76,9 +75,9 @@ export async function syncUserProfile(user: User): Promise<AppUserProfile> {
       }
     }
 
-    let role: UserRole = isSuperAdminEmail ? 'super_admin' : 'basic_user';
-    let status: UserStatus = isSuperAdminEmail ? 'active' : 'pending';
-    let plan: SubscriptionPlan = isSuperAdminEmail ? 'enterprise' : 'free';
+    let role: UserRole = isVerifiedSuperAdmin ? 'super_admin' : 'basic_user';
+    let status: UserStatus = isVerifiedSuperAdmin ? 'active' : 'pending';
+    let plan: SubscriptionPlan = isVerifiedSuperAdmin ? 'enterprise' : 'free';
     let planExpiresAt: string | undefined = undefined;
     let todayPosterCount = 0;
     let lastPosterDate = todayDateStr;
@@ -87,7 +86,7 @@ export async function syncUserProfile(user: User): Promise<AppUserProfile> {
     if (existing.exists()) {
       const existingData = existing.data();
       createdAt = existingData.createdAt || now;
-      if (isSuperAdminEmail) {
+      if (isVerifiedSuperAdmin || existingData.role === 'super_admin') {
         role = 'super_admin';
         status = 'active';
         plan = 'enterprise';
@@ -114,7 +113,7 @@ export async function syncUserProfile(user: User): Promise<AppUserProfile> {
       uid: user.uid,
       userId: user.uid,
       email: user.email || 'user@example.com',
-      displayName: user.displayName || (isSuperAdminEmail ? 'সুপার এডমিন (শফিকুল)' : 'সম্মানিত ব্যবহারকারী'),
+      displayName: user.displayName || (isVerifiedSuperAdmin ? 'সুপার এডমিন' : 'সম্মানিত ব্যবহারকারী'),
       photoURL: user.photoURL || '',
       role,
       status,
@@ -289,7 +288,7 @@ export async function fetchPaymentSettings(): Promise<PaymentSettings> {
     if (snap.exists()) {
       const data = snap.data();
       return {
-        bkashNumber: typeof data.bkashNumber === 'string' && data.bkashNumber ? data.bkashNumber : INITIAL_BKASH_NUMBER,
+        bkashNumber: typeof data.bkashNumber === 'string' ? data.bkashNumber : '',
         paymentEnabled: data.paymentEnabled !== false,
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
         updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : 'সিস্টেম',
@@ -315,7 +314,7 @@ export function subscribePaymentSettings(
       if (snap.exists()) {
         const data = snap.data();
         onUpdate({
-          bkashNumber: typeof data.bkashNumber === 'string' && data.bkashNumber ? data.bkashNumber : INITIAL_BKASH_NUMBER,
+          bkashNumber: typeof data.bkashNumber === 'string' ? data.bkashNumber : '',
           paymentEnabled: data.paymentEnabled !== false,
           updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
           updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : 'সিস্টেম',
@@ -446,6 +445,9 @@ export async function submitPaymentUpgradeRequest(
   if (!liveSettings.paymentEnabled) {
     throw new Error('PAYMENT_DISABLED');
   }
+  if (!liveSettings.bkashNumber || !isValidBdMobileNumber(liveSettings.bkashNumber)) {
+    throw new Error('PAYMENT_NOT_CONFIGURED');
+  }
 
   // Pre-check current user's own history for duplicate TrxID for fast UX
   try {
@@ -463,7 +465,11 @@ export async function submitPaymentUpgradeRequest(
 
   const planName =
     request.planName ||
-    (request.targetPlan === 'enterprise' ? 'এন্টারপ্রাইজ আনলিমিটেড' : 'প্রো ক্রিয়েটর');
+    (request.targetPlan === 'enterprise'
+      ? 'এন্টারপ্রাইজ আনলিমিটেড'
+      : request.amount >= 1990
+      ? 'প্রো ক্রিয়েটর (বার্ষিক · ১ বছর)'
+      : 'প্রো ক্রিয়েটর (মাসিক · ১ মাস)');
 
   const payload: PaymentUpgradeRequest & { serverCreatedAt?: unknown } = {
     id: requestId,
@@ -631,8 +637,12 @@ export async function processPaymentUpgradeRequest(
       { merge: true }
     );
 
+    const isYearlyPro = targetPlan === 'pro' && Number(existingReq.amount) >= 1990;
+    const daysValid = isYearlyPro ? 365 : 30;
+    const durationLabel = isYearlyPro ? '১ বছরের জন্য' : '১ মাসের জন্য';
+
     if (status === 'approved') {
-      await updateUserRoleAndPlan(targetUserId, 'approved_user', 'active', targetPlan, 30);
+      await updateUserRoleAndPlan(targetUserId, 'approved_user', 'active', targetPlan, daysValid);
     }
 
     // Create persisted user notification
@@ -650,7 +660,7 @@ export async function processPaymentUpgradeRequest(
           : 'বিকাশ পেমেন্ট রিকোয়েস্ট বাতিল হয়েছে',
       message:
         status === 'approved'
-          ? `আপনার TrxID (${existingReq.transactionId}) যাচাই করে ${planLabel} প্যাকেজ ১ মাসের জন্য সক্রিয় করা হয়েছে।`
+          ? `আপনার TrxID (${existingReq.transactionId}) যাচাই করে ${planLabel} প্যাকেজ ${durationLabel} সক্রিয় করা হয়েছে।`
           : `আপনার TrxID (${existingReq.transactionId}) পেমেন্টটি অনুমোদিত হয়নি। কারণ: ${trimmedReason}`,
       requestId,
       ...(status === 'rejected' ? { rejectionReason: trimmedReason } : {}),

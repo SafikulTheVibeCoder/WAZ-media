@@ -11,7 +11,6 @@ import {
   processPaymentUpgradeRequest,
   updateBkashPaymentSettings,
   fetchPaymentSettingsHistory,
-  SUPER_ADMIN_EMAIL,
 } from '../services/firebaseDb';
 import {
   AppUserProfile,
@@ -90,13 +89,8 @@ export const AdminDashboardView: React.FC = () => {
   const [confirmSaveSettingsOpen, setConfirmSaveSettingsOpen] = useState<boolean>(false);
   const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
 
-  // Strict Owner/Super Admin check (never ordinary admins, approved users, or basic users)
-  const isAuthorizedOwner = Boolean(
-    isSuperAdmin &&
-      currentUser &&
-      (currentUser.email?.toLowerCase().trim() === SUPER_ADMIN_EMAIL.toLowerCase() ||
-        userProfile?.role === 'super_admin')
-  );
+  // Strict Owner/Super Admin check (server-verified or Firestore super_admin role)
+  const isAuthorizedOwner = Boolean(isSuperAdmin && currentUser);
 
   useEffect(() => {
     setPaymentEnabledInput(paymentSettings.paymentEnabled);
@@ -154,7 +148,7 @@ export const AdminDashboardView: React.FC = () => {
         className="max-w-xl mx-auto my-12"
         icon={<ShieldAlert className="w-7 h-7 text-rose-400" />}
         title="অননুমোদিত প্রবেশাধিকার"
-        description={`এই অ্যাডমিন ড্যাশবোর্ড এবং পেমেন্ট সেটিংস শুধুমাত্র সুপার অ্যাডমিন (${SUPER_ADMIN_EMAIL}) এর জন্য সংরক্ষিত।`}
+        description="এই অ্যাডমিন ড্যাশবোর্ড এবং পেমেন্ট সেটিংস শুধুমাত্র অনুমোদিত সুপার অ্যাডমিনের জন্য সংরক্ষিত।"
       />
     );
   }
@@ -196,11 +190,12 @@ export const AdminDashboardView: React.FC = () => {
         request.userId,
         request.targetPlan,
         'approved',
-        currentUser?.email || SUPER_ADMIN_EMAIL
+        currentUser?.email || 'Super Admin'
       );
 
       const nowIso = new Date().toISOString();
-      const reviewer = currentUser?.email || SUPER_ADMIN_EMAIL;
+      const reviewer = currentUser?.email || 'Super Admin';
+      const isYearlyPro = request.targetPlan === 'pro' && Number(request.amount) >= 1990;
       setUpgradeRequests((prev) =>
         prev.map((r) =>
           r.id === request.id
@@ -216,7 +211,9 @@ export const AdminDashboardView: React.FC = () => {
         )
       );
       showToast(
-        `বিকাশ পেমেন্ট যাচাই করে ${request.userName} কে ${request.targetPlan.toUpperCase()} প্যাকেজে ১ মাসের জন্য আপগ্রেড করা হয়েছে!`
+        `বিকাশ পেমেন্ট যাচাই করে ${request.userName} কে ${request.targetPlan.toUpperCase()} প্যাকেজে ${
+          isYearlyPro ? '১ বছরের' : '১ মাসের'
+        } জন্য আপগ্রেড করা হয়েছে!`
       );
       setRequestToApprove(null);
     } catch (err: any) {
@@ -256,12 +253,12 @@ export const AdminDashboardView: React.FC = () => {
         request.userId,
         request.targetPlan,
         'rejected',
-        currentUser?.email || SUPER_ADMIN_EMAIL,
+        currentUser?.email || 'Super Admin',
         { rejectionReason: trimmed }
       );
 
       const nowIso = new Date().toISOString();
-      const reviewer = currentUser?.email || SUPER_ADMIN_EMAIL;
+      const reviewer = currentUser?.email || 'Super Admin';
       setUpgradeRequests((prev) =>
         prev.map((r) =>
           r.id === request.id
@@ -294,7 +291,8 @@ export const AdminDashboardView: React.FC = () => {
 
   const confirmDeleteUser = async () => {
     if (!userToDelete) return;
-    if (userToDelete.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
+    const targetRecord = users.find((u) => (u.uid || u.userId) === userToDelete.id);
+    if (targetRecord?.role === 'super_admin' || userToDelete.id === currentUser?.uid) {
       showToast('সুপার এডমিন অ্যাকাউন্ট মুছে ফেলা যাবে না');
       setUserToDelete(null);
       return;
@@ -360,7 +358,7 @@ export const AdminDashboardView: React.FC = () => {
       await updateBkashPaymentSettings({
         newNumber: candidateNumber,
         paymentEnabled: paymentEnabledInput,
-        adminEmail: currentUser.email || SUPER_ADMIN_EMAIL,
+        adminEmail: currentUser.email || 'Super Admin',
         adminName: currentUser.displayName || userProfile?.displayName || 'সুপার এডমিন',
         adminUid: currentUser.uid,
       });
@@ -430,7 +428,7 @@ export const AdminDashboardView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <Header
         title="সুপার এডমিন কন্ট্রোল প্যানেল"
-        subtitle={`সক্রিয় বিকাশ নম্বর: ${paymentSettings.bkashNumber} · পেমেন্ট যাচাই, সেটিংস ও ব্যবহারকারী নিয়ন্ত্রণ`}
+        subtitle={`সক্রিয় বিকাশ নম্বর: ${paymentSettings.bkashNumber || 'নির্ধারিত নেই'} · পেমেন্ট যাচাই, সেটিংস ও ব্যবহারকারী নিয়ন্ত্রণ`}
         actionButton={
           <button
             type="button"
@@ -610,7 +608,7 @@ export const AdminDashboardView: React.FC = () => {
                 const isApproved = req.status === 'approved';
                 const isRowUpdating = updatingUid === req.id;
                 const displaySender = req.senderNumber || req.senderPhone;
-                const displayReceiver = req.receiverNumberAtSubmission || '0131198501 (পূর্বের)';
+                const displayReceiver = req.receiverNumberAtSubmission || 'পূর্বের নম্বর';
                 const displayPlanName =
                   req.planName ||
                   (req.targetPlan === 'enterprise'
@@ -805,7 +803,7 @@ export const AdminDashboardView: React.FC = () => {
                 data-testid="admin-current-bkash-number"
                 className="text-2xl font-extrabold font-mono tracking-wider text-pink-300 tabular-nums"
               >
-                {paymentSettings.bkashNumber}
+                {paymentSettings.bkashNumber || 'নির্ধারিত নেই'}
               </div>
               <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#807a72]">
                 <span>
@@ -1002,8 +1000,8 @@ export const AdminDashboardView: React.FC = () => {
                 <tbody className="divide-y divide-white/[0.06]">
                   {filteredUsers.map((user) => {
                     const isTargetSuperAdmin =
-                      user.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
-                      user.role === 'super_admin';
+                      user.role === 'super_admin' ||
+                      ((user.uid || user.userId) === currentUser?.uid && isSuperAdmin);
                     const isRowUpdating = updatingUid === (user.uid || user.userId);
                     const userPlan = isTargetSuperAdmin ? 'enterprise' : user.plan || 'free';
 
@@ -1254,7 +1252,11 @@ export const AdminDashboardView: React.FC = () => {
           requestToApprove
             ? `আপনি কি নিশ্চিত যে TrxID "${requestToApprove.transactionId}" (৳${requestToApprove.amount}, প্রেরক: ${
                 requestToApprove.senderNumber || requestToApprove.senderPhone
-              }) যাচাই করে ${requestToApprove.userEmail} এর অ্যাকাউন্টটি ১ মাসের জন্য ${requestToApprove.targetPlan.toUpperCase()} প্ল্যানে আপগ্রেড করতে চান?`
+              }) যাচাই করে ${requestToApprove.userEmail} এর অ্যাকাউন্টটি ${
+                requestToApprove.targetPlan === 'pro' && Number(requestToApprove.amount) >= 1990
+                  ? '১ বছরের'
+                  : '১ মাসের'
+              } জন্য ${requestToApprove.targetPlan.toUpperCase()} প্ল্যানে আপগ্রেড করতে চান?`
             : ''
         }
         confirmLabel="হ্যাঁ, অনুমোদন দিন"
@@ -1268,7 +1270,7 @@ export const AdminDashboardView: React.FC = () => {
         isDestructive={false}
         isLoading={isSavingSettings}
         title="বিকাশ পেমেন্ট সেটিংস পরিবর্তন নিশ্চিত করুন"
-        description={`পূর্বের নম্বর (${paymentSettings.bkashNumber}) থেকে নতুন নম্বর (${pendingConfirmNumber}) এবং চেকআউট স্ট্যাটাস (${
+        description={`পূর্বের নম্বর (${paymentSettings.bkashNumber || 'অনির্ধারিত'}) থেকে নতুন নম্বর (${pendingConfirmNumber}) এবং চেকআউট স্ট্যাটাস (${
           paymentEnabledInput ? 'চালু' : 'বন্ধ'
         }) সংরক্ষণ করা হবে। এই পরিবর্তনটি অডিট ইতিহাসে সংরক্ষিত থাকবে এবং নতুন চেকআউটে তৎক্ষণাৎ প্রদর্শিত হবে।`}
         confirmLabel="হ্যাঁ, সংরক্ষণ করুন"

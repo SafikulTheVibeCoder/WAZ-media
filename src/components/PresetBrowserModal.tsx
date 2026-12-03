@@ -21,12 +21,14 @@ interface PresetBrowserModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenSaveModal: () => void;
+  onSelectPreset?: (preset: PosterPreset) => void;
 }
 
 export const PresetBrowserModal: React.FC<PresetBrowserModalProps> = ({
   isOpen,
   onClose,
   onOpenSaveModal,
+  onSelectPreset,
 }) => {
   const { presets, activePresetId, applyPreset, deletePreset, resetPresetsToDefault } = useApp();
 
@@ -51,7 +53,11 @@ export const PresetBrowserModal: React.FC<PresetBrowserModalProps> = ({
   const builtinCount = presets.filter((p) => p.isBuiltIn).length;
 
   const handleApply = (preset: PosterPreset) => {
-    applyPreset(preset.id);
+    if (onSelectPreset) {
+      onSelectPreset(preset);
+    } else {
+      applyPreset(preset.id);
+    }
     onClose();
   };
 
@@ -200,7 +206,7 @@ export const PresetBrowserModal: React.FC<PresetBrowserModalProps> = ({
                       )}
                     </div>
 
-                    <p className="text-xs text-[#807a72] line-clamp-2 leading-relaxed mb-3">
+                    <p className="text-xs text-[#807a72] leading-relaxed mb-3">
                       {preset.description || `${ratioObj?.label} · ${preset.config.font}`}
                     </p>
 
